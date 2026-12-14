@@ -1,0 +1,5 @@
+[
+  { "junctionId": "JNC_UMB_MAIN", "stationCode": "UMB", "connectedEdgeIds": ["EDGE_KKDE_UMB", "EDGE_UMB_RPJ"], "conflictZoneRadiusMeters": 400, "dataStatus": "SIMULATED" },
+  { "junctionId": "JNC_LDH_MAIN", "stationCode": "LDH", "connectedEdgeIds": ["EDGE_KNN_LDH", "EDGE_LDH_PGW"], "conflictZoneRadiusMeters": 450, "dataStatus": "SIMULATED" },
+  { "junctionId": "JNC_JUC_MAIN", "stationCode": "JUC", "connectedEdgeIds": ["EDGE_PGW_JUC", "EDGE_JUC_BEAS"], "conflictZoneRadiusMeters": 400, "dataStatus": "SIMULATED" }
+]

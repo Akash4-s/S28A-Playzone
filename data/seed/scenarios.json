@@ -1,0 +1,28 @@
+[
+  {
+    "scenarioId": "SCN_12497_MORNING_CLEAR",
+    "title": "12497 Shane Punjab — Morning Clear Run",
+    "routeId": "DELHI_AMRITSAR_V1",
+    "trainNumber": "12497",
+    "mode": "TIMETABLE_JOURNEY",
+    "startTime": "06:35",
+    "weather": "CLEAR",
+    "trafficDensity": "LOW",
+    "difficulty": "STANDARD",
+    "simulatedAiTrafficCount": 4,
+    "dataStatus": "SIMULATED"
+  },
+  {
+    "scenarioId": "SCN_12497_MONSOON_HOLD",
+    "title": "12497 Shane Punjab — Monsoon & Block Holds",
+    "routeId": "DELHI_AMRITSAR_V1",
+    "trainNumber": "12497",
+    "mode": "TIMETABLE_JOURNEY",
+    "startTime": "06:35",
+    "weather": "RAIN",
+    "trafficDensity": "MEDIUM",
+    "difficulty": "REALISTIC",
+    "simulatedAiTrafficCount": 8,
+    "dataStatus": "SIMULATED"
+  }
+]

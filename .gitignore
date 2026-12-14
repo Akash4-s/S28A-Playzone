@@ -1,0 +1,32 @@
+# Dependencies & build outputs
+node_modules/
+admin/dist/
+backend/dist/
+*.tsbuildinfo
+
+# Large raw DCC source files (compiled GLBs live in admin/public/models/)
+*.fbx
+*.blend
+*.blend1
+*.blend2
+*.max
+*.ma
+*.mb
+*.psd
+*.zip
+
+# Unity build artifacts
+unity-client/Library/
+unity-client/Temp/
+unity-client/Obj/
+unity-client/Build/
+unity-client/Builds/
+unity-client/Logs/
+unity-client/.vs/
+
+# OS & logs
+.DS_Store
+*.log
+.env
+.env.local
+.env.*.local

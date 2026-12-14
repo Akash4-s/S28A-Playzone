@@ -1,0 +1,23 @@
+[
+  {
+    "formationId": "form_12497_20261211_rep",
+    "trainNumber": "12497",
+    "effectiveFrom": "2026-12-11",
+    "effectiveTo": null,
+    "source": "Representative Day Intercity consist; verify exact rake composition",
+    "verificationStatus": "PENDING",
+    "vehicles": [
+      { "sequence": 1, "assetId": "LOCO_WAP7_CANDIDATE", "role": "LOCOMOTIVE" },
+      { "sequence": 2, "assetId": "COACH_ICF_SLR_GUARD", "role": "GUARD_VAN" },
+      { "sequence": 3, "assetId": "COACH_ICF_GENERAL", "role": "GENERAL" },
+      { "sequence": 4, "assetId": "COACH_ICF_GENERAL", "role": "GENERAL" },
+      { "sequence": 5, "assetId": "COACH_ICF_SECOND_SITTING", "role": "SECOND_SITTING" },
+      { "sequence": 6, "assetId": "COACH_ICF_SECOND_SITTING", "role": "SECOND_SITTING" },
+      { "sequence": 7, "assetId": "COACH_ICF_SECOND_SITTING", "role": "SECOND_SITTING" },
+      { "sequence": 8, "assetId": "COACH_ICF_AC_CHAIR_CAR", "role": "AC_CHAIR_CAR" },
+      { "sequence": 9, "assetId": "COACH_ICF_AC_CHAIR_CAR", "role": "AC_CHAIR_CAR" },
+      { "sequence": 10, "assetId": "COACH_ICF_GENERAL", "role": "GENERAL" },
+      { "sequence": 11, "assetId": "COACH_ICF_SLR_GUARD", "role": "GUARD_VAN" }
+    ]
+  }
+]

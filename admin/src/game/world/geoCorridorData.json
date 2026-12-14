@@ -1,0 +1,2283 @@
+{
+  "corridorId": "NDLS-ASR",
+  "totalDistanceKm": 448.0,
+  "attribution": {
+    "osm": "Map data © OpenStreetMap contributors (ODbL)",
+    "dem": "Copernicus DEM GLO-90 (European Union / ESA via Open-Meteo)"
+  },
+  "sourceStatus": {
+    "demPopulated": true,
+    "overpassBatchesOk": 52
+  },
+  "stations": [
+    {
+      "code": "NDLS",
+      "name": "New Delhi",
+      "state": "Delhi",
+      "km": 0.0,
+      "lat": 28.64231,
+      "lon": 77.22,
+      "elevationM": 217.0,
+      "westElevationM": 243.0,
+      "eastElevationM": 221.0
+    },
+    {
+      "code": "DSB",
+      "name": "Delhi Sadar Bazar",
+      "state": "Delhi",
+      "km": 1.8,
+      "lat": 28.65866,
+      "lon": 77.21685,
+      "elevationM": 220.0,
+      "westElevationM": 224.0,
+      "eastElevationM": 219.0
+    },
+    {
+      "code": "SZM",
+      "name": "Subzi Mandi",
+      "state": "Delhi",
+      "km": 3.8,
+      "lat": 28.66868,
+      "lon": 77.1997,
+      "elevationM": 220.0,
+      "westElevationM": 224.0,
+      "eastElevationM": 213.0
+    },
+    {
+      "code": "DAZ",
+      "name": "Delhi Azadpur",
+      "state": "Delhi",
+      "km": 8.0,
+      "lat": 28.70265,
+      "lon": 77.17671,
+      "elevationM": 213.0,
+      "westElevationM": 223.0,
+      "eastElevationM": 220.0
+    },
+    {
+      "code": "NDAZ",
+      "name": "Naya Azadpur",
+      "state": "Delhi",
+      "km": 9.6,
+      "lat": 28.71456,
+      "lon": 77.16688,
+      "elevationM": 214.0,
+      "westElevationM": 219.0,
+      "eastElevationM": 208.0
+    },
+    {
+      "code": "ANDI",
+      "name": "Adarsh Nagar Delhi",
+      "state": "Delhi",
+      "km": 9.7,
+      "lat": 28.7142,
+      "lon": 77.16671,
+      "elevationM": 214.0,
+      "westElevationM": 219.0,
+      "eastElevationM": 208.0
+    },
+    {
+      "code": "BHD",
+      "name": "Badli",
+      "state": "Delhi",
+      "km": 14.2,
+      "lat": 28.7468,
+      "lon": 77.13774,
+      "elevationM": 218.0,
+      "westElevationM": 222.0,
+      "eastElevationM": 211.0
+    },
+    {
+      "code": "KHKN",
+      "name": "Khera Kalan",
+      "state": "Delhi",
+      "km": 17.4,
+      "lat": 28.76972,
+      "lon": 77.11584,
+      "elevationM": 216.0,
+      "westElevationM": 216.0,
+      "eastElevationM": 210.0
+    },
+    {
+      "code": "HUK",
+      "name": "Holambi Kalan",
+      "state": "Delhi",
+      "km": 21.1,
+      "lat": 28.80119,
+      "lon": 77.10233,
+      "elevationM": 212.0,
+      "westElevationM": 222.0,
+      "eastElevationM": 211.0
+    },
+    {
+      "code": "NUR",
+      "name": "Narela",
+      "state": "Delhi",
+      "km": 26.3,
+      "lat": 28.84689,
+      "lon": 77.08573,
+      "elevationM": 220.0,
+      "westElevationM": 219.0,
+      "eastElevationM": 211.0
+    },
+    {
+      "code": "RDDE",
+      "name": "Rathdhana",
+      "state": "Haryana",
+      "km": 33.0,
+      "lat": 28.90413,
+      "lon": 77.05915,
+      "elevationM": 223.0,
+      "westElevationM": 219.0,
+      "eastElevationM": 214.0
+    },
+    {
+      "code": "HNN",
+      "name": "Harana Kalan",
+      "state": "Haryana",
+      "km": 37.8,
+      "lat": 28.94543,
+      "lon": 77.03914,
+      "elevationM": 218.0,
+      "westElevationM": 226.0,
+      "eastElevationM": 216.0
+    },
+    {
+      "code": "SNP",
+      "name": "Sonipat",
+      "state": "Haryāna",
+      "km": 43.0,
+      "lat": 28.98942,
+      "lon": 77.01734,
+      "elevationM": 226.0,
+      "westElevationM": 225.0,
+      "eastElevationM": 220.0
+    },
+    {
+      "code": "SLKN",
+      "name": "Sandal Kalan",
+      "state": "Haryana",
+      "km": 51.1,
+      "lat": 29.06343,
+      "lon": 77.01259,
+      "elevationM": 222.0,
+      "westElevationM": 220.0,
+      "eastElevationM": 220.0
+    },
+    {
+      "code": "RUG",
+      "name": "Rajlu Garhi",
+      "state": "Haryana",
+      "km": 54.0,
+      "lat": 29.09074,
+      "lon": 77.01211,
+      "elevationM": 225.0,
+      "westElevationM": 222.0,
+      "eastElevationM": 222.0
+    },
+    {
+      "code": "GNU",
+      "name": "Ganaur",
+      "state": "Haryāna",
+      "km": 58.4,
+      "lat": 29.13078,
+      "lon": 77.01075,
+      "elevationM": 226.0,
+      "westElevationM": 231.0,
+      "eastElevationM": 222.0
+    },
+    {
+      "code": "BDMJ",
+      "name": "Bhodwal Majri",
+      "state": "Haryana",
+      "km": 64.3,
+      "lat": 29.18521,
+      "lon": 77.00824,
+      "elevationM": 225.0,
+      "westElevationM": 228.0,
+      "eastElevationM": 225.0
+    },
+    {
+      "code": "SMK",
+      "name": "Samalkha",
+      "state": "Haryana",
+      "km": 70.3,
+      "lat": 29.24017,
+      "lon": 77.00303,
+      "elevationM": 227.0,
+      "westElevationM": 231.0,
+      "eastElevationM": 227.0
+    },
+    {
+      "code": "DWNA",
+      "name": "Diwana",
+      "state": "Haryāna",
+      "km": 79.0,
+      "lat": 29.31856,
+      "lon": 76.98019,
+      "elevationM": 236.0,
+      "westElevationM": 233.0,
+      "eastElevationM": 233.0
+    },
+    {
+      "code": "PNP",
+      "name": "Panipat Jn",
+      "state": "Haryana",
+      "km": 86.8,
+      "lat": 29.38895,
+      "lon": 76.96379,
+      "elevationM": 237.0,
+      "westElevationM": 234.0,
+      "eastElevationM": 238.0
+    },
+    {
+      "code": "BBDE",
+      "name": "Babarpur",
+      "state": "Haryana",
+      "km": 93.4,
+      "lat": 29.44965,
+      "lon": 76.96618,
+      "elevationM": 235.0,
+      "westElevationM": 235.0,
+      "eastElevationM": 235.0
+    },
+    {
+      "code": "KFU",
+      "name": "Kohand",
+      "state": "Haryāna",
+      "km": 98.3,
+      "lat": 29.49478,
+      "lon": 76.96876,
+      "elevationM": 237.0,
+      "westElevationM": 240.0,
+      "eastElevationM": 237.0
+    },
+    {
+      "code": "GRA",
+      "name": "Gharaunda",
+      "state": "Haryana",
+      "km": 103.4,
+      "lat": 29.54164,
+      "lon": 76.96575,
+      "elevationM": 244.0,
+      "westElevationM": 241.0,
+      "eastElevationM": 242.0
+    },
+    {
+      "code": "BZJT",
+      "name": "Bazida Jatan",
+      "state": "Haryana",
+      "km": 111.2,
+      "lat": 29.61339,
+      "lon": 76.96581,
+      "elevationM": 245.0,
+      "westElevationM": 244.0,
+      "eastElevationM": 245.0
+    },
+    {
+      "code": "KUN",
+      "name": "Karnal",
+      "state": "Haryāna",
+      "km": 120.0,
+      "lat": 29.69457,
+      "lon": 76.96982,
+      "elevationM": 250.0,
+      "westElevationM": 247.0,
+      "eastElevationM": 253.0
+    },
+    {
+      "code": "BZK",
+      "name": "Bhaini Khurd",
+      "state": "Haryana",
+      "km": 126.3,
+      "lat": 29.75154,
+      "lon": 76.95536,
+      "elevationM": 250.0,
+      "westElevationM": 249.0,
+      "eastElevationM": 251.0
+    },
+    {
+      "code": "TRR",
+      "name": "Taraori",
+      "state": "Haryana",
+      "km": 131.6,
+      "lat": 29.79791,
+      "lon": 76.93858,
+      "elevationM": 254.0,
+      "westElevationM": 251.0,
+      "eastElevationM": 253.0
+    },
+    {
+      "code": "NLKR",
+      "name": "Nilokheri",
+      "state": "Haryana",
+      "km": 135.4,
+      "lat": 29.83149,
+      "lon": 76.92549,
+      "elevationM": 253.0,
+      "westElevationM": 251.0,
+      "eastElevationM": 252.0
+    },
+    {
+      "code": "AMIN",
+      "name": "Amin",
+      "state": "Haryana",
+      "km": 143.8,
+      "lat": 29.90497,
+      "lon": 76.90003,
+      "elevationM": 257.0,
+      "westElevationM": 256.0,
+      "eastElevationM": 256.0
+    },
+    {
+      "code": "KKDE",
+      "name": "Kurukshetra Jn",
+      "state": "Haryana",
+      "km": 152.0,
+      "lat": 29.96944,
+      "lon": 76.8528,
+      "elevationM": 257.0,
+      "westElevationM": 256.0,
+      "eastElevationM": 258.0
+    },
+    {
+      "code": "DHKR",
+      "name": "Dhoda Khedi",
+      "state": "Haryāna",
+      "km": 157.5,
+      "lat": 30.01892,
+      "lon": 76.84251,
+      "elevationM": 256.0,
+      "westElevationM": 253.0,
+      "eastElevationM": 256.0
+    },
+    {
+      "code": "DPP",
+      "name": "Dhirpur",
+      "state": "Haryana",
+      "km": 162.6,
+      "lat": 30.06639,
+      "lon": 76.84405,
+      "elevationM": 258.0,
+      "westElevationM": 256.0,
+      "eastElevationM": 259.0
+    },
+    {
+      "code": "DHMZ",
+      "name": "Dhola Mazra",
+      "state": "Haryana",
+      "km": 168.6,
+      "lat": 30.12068,
+      "lon": 76.85444,
+      "elevationM": 260.0,
+      "westElevationM": 259.0,
+      "eastElevationM": 264.0
+    },
+    {
+      "code": "SHDM",
+      "name": "Shahbad Marknda",
+      "state": "Haryāna",
+      "km": 173.6,
+      "lat": 30.16619,
+      "lon": 76.86155,
+      "elevationM": 266.0,
+      "westElevationM": 263.0,
+      "eastElevationM": 264.0
+    },
+    {
+      "code": "MOY",
+      "name": "Mohri",
+      "state": "Haryana",
+      "km": 183.3,
+      "lat": 30.25526,
+      "lon": 76.85005,
+      "elevationM": 267.0,
+      "westElevationM": 265.0,
+      "eastElevationM": 265.0
+    },
+    {
+      "code": "UMB",
+      "name": "Ambala Cant Jn",
+      "state": "Haryana",
+      "km": 192.6,
+      "lat": 30.33892,
+      "lon": 76.82697,
+      "elevationM": 271.0,
+      "westElevationM": 273.0,
+      "eastElevationM": 274.0
+    },
+    {
+      "code": "UBC",
+      "name": "Ambala City",
+      "state": "Haryāna",
+      "km": 199.9,
+      "lat": 30.3785,
+      "lon": 76.764,
+      "elevationM": 271.0,
+      "westElevationM": 266.0,
+      "eastElevationM": 272.0
+    },
+    {
+      "code": "SMU",
+      "name": "Sambhu",
+      "state": "Punjab",
+      "km": 209.2,
+      "lat": 30.42903,
+      "lon": 76.68414,
+      "elevationM": 272.0,
+      "westElevationM": 269.0,
+      "eastElevationM": 268.0
+    },
+    {
+      "code": "RPJ",
+      "name": "Rajpura Jn",
+      "state": "Punjab",
+      "km": 219.7,
+      "lat": 30.48646,
+      "lon": 76.59402,
+      "elevationM": 272.0,
+      "westElevationM": 265.0,
+      "eastElevationM": 269.0
+    },
+    {
+      "code": "SBJ",
+      "name": "Sarai Banjara",
+      "state": "Punjab",
+      "km": 228.9,
+      "lat": 30.53839,
+      "lon": 76.51568,
+      "elevationM": 266.0,
+      "westElevationM": 264.0,
+      "eastElevationM": 267.0
+    },
+    {
+      "code": "SDY",
+      "name": "Sadhoo Garh",
+      "state": "Punjab",
+      "km": 236.8,
+      "lat": 30.58286,
+      "lon": 76.44847,
+      "elevationM": 268.0,
+      "westElevationM": 264.0,
+      "eastElevationM": 267.0
+    },
+    {
+      "code": "SIR",
+      "name": "Sirhind Jn",
+      "state": "Punjab",
+      "km": 244.4,
+      "lat": 30.62422,
+      "lon": 76.38319,
+      "elevationM": 270.0,
+      "westElevationM": 267.0,
+      "eastElevationM": 266.0
+    },
+    {
+      "code": "GVG",
+      "name": "Govindgarh",
+      "state": "Punjab",
+      "km": 253.8,
+      "lat": 30.66948,
+      "lon": 76.29707,
+      "elevationM": 268.0,
+      "westElevationM": 265.0,
+      "eastElevationM": 266.0
+    },
+    {
+      "code": "KNN",
+      "name": "Khanna",
+      "state": "Punjab",
+      "km": 261.7,
+      "lat": 30.70797,
+      "lon": 76.22513,
+      "elevationM": 266.0,
+      "westElevationM": 264.0,
+      "eastElevationM": 265.0
+    },
+    {
+      "code": "CHA",
+      "name": "Chawapall",
+      "state": "Punjab",
+      "km": 272.4,
+      "lat": 30.75946,
+      "lon": 76.12746,
+      "elevationM": 265.0,
+      "westElevationM": 262.0,
+      "eastElevationM": 263.0
+    },
+    {
+      "code": "DOA",
+      "name": "Doraha",
+      "state": "Punjab",
+      "km": 281.6,
+      "lat": 30.80414,
+      "lon": 76.0433,
+      "elevationM": 260.0,
+      "westElevationM": 259.0,
+      "eastElevationM": 259.0
+    },
+    {
+      "code": "SNL",
+      "name": "Sanahwal",
+      "state": "Punjab",
+      "km": 288.6,
+      "lat": 30.83744,
+      "lon": 75.9795,
+      "elevationM": 258.0,
+      "westElevationM": 254.0,
+      "eastElevationM": 256.0
+    },
+    {
+      "code": "DDL",
+      "name": "Dhandari Kalan",
+      "state": "Punjab",
+      "km": 296.2,
+      "lat": 30.87448,
+      "lon": 75.90949,
+      "elevationM": 254.0,
+      "westElevationM": 253.0,
+      "eastElevationM": 255.0
+    },
+    {
+      "code": "LDH",
+      "name": "Ludhiana Jn",
+      "state": "Punjab",
+      "km": 303.3,
+      "lat": 30.91237,
+      "lon": 75.84787,
+      "elevationM": 248.0,
+      "westElevationM": 248.0,
+      "eastElevationM": 245.0
+    },
+    {
+      "code": "LDW",
+      "name": "Ladhowal",
+      "state": "Punjab",
+      "km": 316.0,
+      "lat": 31.01696,
+      "lon": 75.78581,
+      "elevationM": 244.0,
+      "westElevationM": 236.0,
+      "eastElevationM": 238.0
+    },
+    {
+      "code": "GRY",
+      "name": "Goraya",
+      "state": "Punjab",
+      "km": 328.3,
+      "lat": 31.12972,
+      "lon": 75.77419,
+      "elevationM": 247.0,
+      "westElevationM": 243.0,
+      "eastElevationM": 245.0
+    },
+    {
+      "code": "BTTN",
+      "name": "Bhatian",
+      "state": "Punjab",
+      "km": 334.6,
+      "lat": 31.07144,
+      "lon": 75.78001,
+      "elevationM": 246.0,
+      "westElevationM": 245.0,
+      "eastElevationM": 245.0
+    },
+    {
+      "code": "MLIH",
+      "name": "Mauli Halt",
+      "state": "Punjab",
+      "km": 345.9,
+      "lat": 31.175,
+      "lon": 75.76923,
+      "elevationM": 241.0,
+      "westElevationM": 241.0,
+      "eastElevationM": 242.0
+    },
+    {
+      "code": "PGW",
+      "name": "Phagwara Jn",
+      "state": "Punjab",
+      "km": 350.5,
+      "lat": 31.21756,
+      "lon": 75.7655,
+      "elevationM": 243.0,
+      "westElevationM": 242.0,
+      "eastElevationM": 244.0
+    },
+    {
+      "code": "CEU",
+      "name": "Chiheru",
+      "state": "Punjab",
+      "km": 357.9,
+      "lat": 31.26269,
+      "lon": 75.70669,
+      "elevationM": 237.0,
+      "westElevationM": 231.0,
+      "eastElevationM": 238.0
+    },
+    {
+      "code": "JRC",
+      "name": "Jalandhar Cant",
+      "state": "Punjab",
+      "km": 366.2,
+      "lat": 31.30624,
+      "lon": 75.63211,
+      "elevationM": 240.0,
+      "westElevationM": 241.0,
+      "eastElevationM": 238.0
+    },
+    {
+      "code": "JUC",
+      "name": "Jalandhar City",
+      "state": "Punjab",
+      "km": 370.9,
+      "lat": 31.33167,
+      "lon": 75.5915,
+      "elevationM": 238.0,
+      "westElevationM": 242.0,
+      "eastElevationM": 240.0
+    },
+    {
+      "code": "SRX",
+      "name": "Sura Nussi",
+      "state": "Punjab",
+      "km": 377.9,
+      "lat": 31.38055,
+      "lon": 75.54196,
+      "elevationM": 240.0,
+      "westElevationM": 237.0,
+      "eastElevationM": 239.0
+    },
+    {
+      "code": "KRE",
+      "name": "Kartarpur",
+      "state": "Punjab",
+      "km": 385.2,
+      "lat": 31.43239,
+      "lon": 75.49254,
+      "elevationM": 237.0,
+      "westElevationM": 233.0,
+      "eastElevationM": 236.0
+    },
+    {
+      "code": "HMR",
+      "name": "Hamira",
+      "state": "Punjab",
+      "km": 391.3,
+      "lat": 31.45628,
+      "lon": 75.4327,
+      "elevationM": 231.0,
+      "westElevationM": 225.0,
+      "eastElevationM": 239.0
+    },
+    {
+      "code": "DIW",
+      "name": "Dhilwan",
+      "state": "Punjab",
+      "km": 401.4,
+      "lat": 31.49895,
+      "lon": 75.33501,
+      "elevationM": 229.0,
+      "westElevationM": 226.0,
+      "eastElevationM": 227.0
+    },
+    {
+      "code": "BEAS",
+      "name": "Beas",
+      "state": "Punjab",
+      "km": 406.1,
+      "lat": 31.51937,
+      "lon": 75.29081,
+      "elevationM": 239.0,
+      "westElevationM": 239.0,
+      "eastElevationM": 227.0
+    },
+    {
+      "code": "BBKR",
+      "name": "Baba Bakalaraya",
+      "state": "Punjab",
+      "km": 411.5,
+      "lat": 31.54184,
+      "lon": 75.23883,
+      "elevationM": 240.0,
+      "westElevationM": 238.0,
+      "eastElevationM": 241.0
+    },
+    {
+      "code": "BTR",
+      "name": "Butari",
+      "state": "Punjab",
+      "km": 416.8,
+      "lat": 31.55644,
+      "lon": 75.18327,
+      "elevationM": 239.0,
+      "westElevationM": 238.0,
+      "eastElevationM": 238.0
+    },
+    {
+      "code": "TRA",
+      "name": "Tangra",
+      "state": "Punjab",
+      "km": 424.2,
+      "lat": 31.57643,
+      "lon": 75.10723,
+      "elevationM": 237.0,
+      "westElevationM": 236.0,
+      "eastElevationM": 238.0
+    },
+    {
+      "code": "JNL",
+      "name": "Jandiala",
+      "state": "Punjab",
+      "km": 429.3,
+      "lat": 31.58998,
+      "lon": 75.05441,
+      "elevationM": 238.0,
+      "westElevationM": 235.0,
+      "eastElevationM": 238.0
+    },
+    {
+      "code": "MOW",
+      "name": "Mananwala",
+      "state": "Punjab",
+      "km": 437.8,
+      "lat": 31.61283,
+      "lon": 74.96656,
+      "elevationM": 234.0,
+      "westElevationM": 235.0,
+      "eastElevationM": 235.0
+    },
+    {
+      "code": "ASR",
+      "name": "Amritsar Jn",
+      "state": "Punjab",
+      "km": 448.0,
+      "lat": 31.63151,
+      "lon": 74.85802,
+      "elevationM": 232.0,
+      "westElevationM": 232.0,
+      "eastElevationM": 237.0
+    }
+  ],
+  "waterways": [
+    {
+      "id": "W/148585637:canal",
+      "kind": "canal",
+      "name": "Western Yamuna Canal",
+      "km": 57.536,
+      "lateralM": -20158.5,
+      "lat": 29.11754,
+      "lon": 76.80361
+    },
+    {
+      "id": "W/259342369:canal",
+      "kind": "canal",
+      "name": "Western Yamuna Canal",
+      "km": 72.034,
+      "lateralM": -4860.9,
+      "lat": 29.24502,
+      "lon": 76.9499
+    },
+    {
+      "id": "W/178746740:canal",
+      "kind": "canal",
+      "name": "Western Yamuna Canal",
+      "km": 92.515,
+      "lateralM": -4795.4,
+      "lat": 29.44299,
+      "lon": 76.91638
+    },
+    {
+      "id": "R/2261182:canal",
+      "kind": "canal",
+      "name": "Western Yamuna Canal",
+      "km": 143.8,
+      "lateralM": 24181.4,
+      "lat": 29.99339,
+      "lon": 77.1325
+    },
+    {
+      "id": "R/19315257:canal",
+      "kind": "canal",
+      "name": "Patiala Branch (Sirhind Canal)",
+      "km": 266.661,
+      "lateralM": -20271.9,
+      "lat": 30.57644,
+      "lon": 76.06895
+    },
+    {
+      "id": "R/325142:river",
+      "kind": "river",
+      "name": "ਸਤਲੁਜ ਦਰਿਆ / دریاۓ ستلج",
+      "km": 294.64,
+      "lateralM": 16793.8,
+      "lat": 30.99545,
+      "lon": 76.01617
+    },
+    {
+      "id": "R/9233731:canal",
+      "kind": "canal",
+      "name": "Sirhind Canal",
+      "km": 303.3,
+      "lateralM": -21010.3,
+      "lat": 30.77057,
+      "lon": 75.68477
+    },
+    {
+      "id": "W/1022220006:river",
+      "kind": "river",
+      "name": "Sutlej",
+      "km": 316.0,
+      "lateralM": -14354.7,
+      "lat": 30.97811,
+      "lon": 75.63851
+    },
+    {
+      "id": "W/1022219996:river",
+      "kind": "river",
+      "name": "Sutlej",
+      "km": 316.0,
+      "lateralM": -15052.9,
+      "lat": 30.97566,
+      "lon": 75.6314
+    },
+    {
+      "id": "W/425162134:canal",
+      "kind": "canal",
+      "name": "Goraya Canal Link",
+      "km": 339.076,
+      "lateralM": -695.3,
+      "lat": 31.1119,
+      "lon": 75.76846
+    },
+    {
+      "id": "W/425162135:canal",
+      "kind": "canal",
+      "name": "Goraya Link Canal",
+      "km": 339.484,
+      "lateralM": -3143.6,
+      "lat": 31.11369,
+      "lon": 75.74246
+    },
+    {
+      "id": "W/1115112299:canal",
+      "kind": "canal",
+      "name": "Goraya Link Canal",
+      "km": 340.991,
+      "lateralM": -338.6,
+      "lat": 31.12975,
+      "lon": 75.77037
+    },
+    {
+      "id": "W/425163727:canal",
+      "kind": "canal",
+      "name": "Goraya Link Canal",
+      "km": 343.928,
+      "lateralM": -13.3,
+      "lat": 31.15692,
+      "lon": 75.77097
+    },
+    {
+      "id": "R/12709932:canal",
+      "kind": "canal",
+      "name": "Upper Bari Doab Canal - Sobraon branch",
+      "km": 413.208,
+      "lateralM": -3435.5,
+      "lat": 31.51702,
+      "lon": 75.21025
+    },
+    {
+      "id": "R/12709931:canal",
+      "kind": "canal",
+      "name": "Upper Bari Doab Canal - Kasur branch",
+      "km": 429.352,
+      "lateralM": -6222.8,
+      "lat": 31.5366,
+      "lon": 75.03468
+    },
+    {
+      "id": "R/12709930:canal",
+      "kind": "canal",
+      "name": "Upper Bari Doab Canal - Main branch",
+      "km": 433.121,
+      "lateralM": 22909.7,
+      "lat": 31.7973,
+      "lon": 75.08557
+    },
+    {
+      "id": "R/12709933:canal",
+      "kind": "canal",
+      "name": "Upper Bari Doab Canal - Lahore branch",
+      "km": 448.0,
+      "lateralM": 13700.3,
+      "lat": 31.7621,
+      "lon": 74.8296
+    }
+  ],
+  "waterbodies": [
+    {
+      "id": "W/228972392:lake",
+      "kind": "lake",
+      "name": "Karna Lake",
+      "km": 125.037,
+      "lateralM": 1687.9,
+      "lat": 29.74338,
+      "lon": 76.97533
+    }
+  ],
+  "settlements": [
+    {
+      "id": "place/east delhi",
+      "kind": "town",
+      "name": "East Delhi",
+      "km": 0.0,
+      "lateralM": 4252.6,
+      "lat": 28.62326,
+      "lon": 77.26787
+    },
+    {
+      "id": "place/south west delhi",
+      "kind": "town",
+      "name": "South West Delhi",
+      "km": 0.0,
+      "lateralM": -14553.7,
+      "lat": 28.53461,
+      "lon": 77.08949
+    },
+    {
+      "id": "place/new delhi",
+      "kind": "city",
+      "name": "New Delhi",
+      "km": 0.012,
+      "lateralM": -1.8,
+      "lat": 28.64242,
+      "lon": 77.21996
+    },
+    {
+      "id": "place/delhi",
+      "kind": "city",
+      "name": "Delhi",
+      "km": 1.8,
+      "lateralM": 1886.7,
+      "lat": 28.67209,
+      "lon": 77.22876
+    },
+    {
+      "id": "place/old delhi",
+      "kind": "town",
+      "name": "Old Delhi",
+      "km": 1.8,
+      "lateralM": 1886.7,
+      "lat": 28.67209,
+      "lon": 77.22876
+    },
+    {
+      "id": "place/north east delhi",
+      "kind": "town",
+      "name": "North East Delhi",
+      "km": 1.8,
+      "lateralM": 6884.7,
+      "lat": 28.70037,
+      "lon": 77.27277
+    },
+    {
+      "id": "place/central north delhi",
+      "kind": "town",
+      "name": "Central North Delhi",
+      "km": 8.056,
+      "lateralM": 83.6,
+      "lat": 28.7035,
+      "lon": 77.17706
+    },
+    {
+      "id": "place/badli",
+      "kind": "town",
+      "name": "Badli",
+      "km": 14.126,
+      "lateralM": -139.8,
+      "lat": 28.74549,
+      "lon": 77.13709
+    },
+    {
+      "id": "place/north west delhi",
+      "kind": "town",
+      "name": "North West Delhi",
+      "km": 14.194,
+      "lateralM": -39.2,
+      "lat": 28.74654,
+      "lon": 77.13746
+    },
+    {
+      "id": "place/outer north delhi",
+      "kind": "town",
+      "name": "Outer North Delhi",
+      "km": 26.259,
+      "lateralM": -20.2,
+      "lat": 28.84648,
+      "lon": 77.08566
+    },
+    {
+      "id": "place/khewra",
+      "kind": "town",
+      "name": "Khewra",
+      "km": 36.708,
+      "lateralM": 7165.1,
+      "lat": 28.96119,
+      "lon": 77.11147
+    },
+    {
+      "id": "place/sonipat",
+      "kind": "town",
+      "name": "Sonipat",
+      "km": 43.047,
+      "lateralM": -18.9,
+      "lat": 28.98984,
+      "lon": 77.01712
+    },
+    {
+      "id": "N/245767308:city",
+      "kind": "city",
+      "name": "Sonipat",
+      "km": 43.618,
+      "lateralM": 621.8,
+      "lat": 28.99538,
+      "lon": 77.02336
+    },
+    {
+      "id": "place/gohana",
+      "kind": "town",
+      "name": "Gohana",
+      "km": 57.536,
+      "lateralM": -20158.5,
+      "lat": 29.11754,
+      "lon": 76.80361
+    },
+    {
+      "id": "place/gannaur",
+      "kind": "town",
+      "name": "Gannaur",
+      "km": 58.479,
+      "lateralM": 36.2,
+      "lat": 29.13153,
+      "lon": 77.01109
+    },
+    {
+      "id": "place/ganaur",
+      "kind": "town",
+      "name": "Ganaur",
+      "km": 58.479,
+      "lateralM": 36.2,
+      "lat": 29.13153,
+      "lon": 77.01109
+    },
+    {
+      "id": "N/311937751:town",
+      "kind": "town",
+      "name": "Gannaur",
+      "km": 58.649,
+      "lateralM": 679.7,
+      "lat": 29.13332,
+      "lon": 77.01764
+    },
+    {
+      "id": "N/311937747:town",
+      "kind": "town",
+      "name": "Samalkha",
+      "km": 69.983,
+      "lateralM": 591.7,
+      "lat": 29.23771,
+      "lon": 77.00938
+    },
+    {
+      "id": "place/samalkha",
+      "kind": "town",
+      "name": "Samalkha",
+      "km": 72.034,
+      "lateralM": -4860.9,
+      "lat": 29.24502,
+      "lon": 76.9499
+    },
+    {
+      "id": "place/siwah",
+      "kind": "town",
+      "name": "Siwah",
+      "km": 78.95,
+      "lateralM": -16.5,
+      "lat": 29.31807,
+      "lon": 76.98016
+    },
+    {
+      "id": "place/panipat",
+      "kind": "city",
+      "name": "Panipat",
+      "km": 78.95,
+      "lateralM": -16.5,
+      "lat": 29.31807,
+      "lon": 76.98016
+    },
+    {
+      "id": "place/sithana",
+      "kind": "town",
+      "name": "Sithana",
+      "km": 92.515,
+      "lateralM": -4795.4,
+      "lat": 29.44299,
+      "lon": 76.91638
+    },
+    {
+      "id": "place/matlauda",
+      "kind": "town",
+      "name": "Matlauda",
+      "km": 92.515,
+      "lateralM": -4795.4,
+      "lat": 29.44299,
+      "lon": 76.91638
+    },
+    {
+      "id": "place/kohana",
+      "kind": "town",
+      "name": "Kohana",
+      "km": 98.396,
+      "lateralM": -10.6,
+      "lat": 29.49566,
+      "lon": 76.96859
+    },
+    {
+      "id": "place/gharaunda",
+      "kind": "town",
+      "name": "Gharaunda",
+      "km": 98.396,
+      "lateralM": -10.6,
+      "lat": 29.49566,
+      "lon": 76.96859
+    },
+    {
+      "id": "place/ramnagar",
+      "kind": "town",
+      "name": "Ramnagar",
+      "km": 120.057,
+      "lateralM": 13.9,
+      "lat": 29.69512,
+      "lon": 76.96983
+    },
+    {
+      "id": "place/karnal",
+      "kind": "city",
+      "name": "Karnal",
+      "km": 120.057,
+      "lateralM": 13.9,
+      "lat": 29.69512,
+      "lon": 76.96983
+    },
+    {
+      "id": "N/2374638669:village",
+      "kind": "village",
+      "name": "Ramnagar",
+      "km": 120.122,
+      "lateralM": -112.1,
+      "lat": 29.69546,
+      "lon": 76.96841
+    },
+    {
+      "id": "place/uchana",
+      "kind": "town",
+      "name": "Uchana",
+      "km": 125.037,
+      "lateralM": 1687.9,
+      "lat": 29.74338,
+      "lon": 76.97533
+    },
+    {
+      "id": "place/nilokheri",
+      "kind": "town",
+      "name": "Nilokheri",
+      "km": 135.452,
+      "lateralM": 13.9,
+      "lat": 29.83198,
+      "lon": 76.92547
+    },
+    {
+      "id": "place/radaur",
+      "kind": "town",
+      "name": "Radaur",
+      "km": 143.8,
+      "lateralM": 24181.4,
+      "lat": 29.99339,
+      "lon": 77.1325
+    },
+    {
+      "id": "N/2639114144:village",
+      "kind": "village",
+      "name": "Samalkha",
+      "km": 144.695,
+      "lateralM": 19983.9,
+      "lat": 30.00833,
+      "lon": 77.06996
+    },
+    {
+      "id": "place/ladwa",
+      "kind": "town",
+      "name": "Ladwa",
+      "km": 144.695,
+      "lateralM": 19983.9,
+      "lat": 30.00833,
+      "lon": 77.06996
+    },
+    {
+      "id": "place/kurukshetra",
+      "kind": "town",
+      "name": "Kurukshetra",
+      "km": 152.0,
+      "lateralM": -2568.3,
+      "lat": 29.96128,
+      "lon": 76.8274
+    },
+    {
+      "id": "place/bhawani khera",
+      "kind": "town",
+      "name": "Bhawani Khera",
+      "km": 157.463,
+      "lateralM": -16.5,
+      "lat": 30.01856,
+      "lon": 76.84241
+    },
+    {
+      "id": "place/thanesar",
+      "kind": "town",
+      "name": "Thanesar",
+      "km": 157.463,
+      "lateralM": -16.5,
+      "lat": 30.01856,
+      "lon": 76.84241
+    },
+    {
+      "id": "place/shahbad",
+      "kind": "town",
+      "name": "Shahbad",
+      "km": 173.569,
+      "lateralM": 15.5,
+      "lat": 30.16589,
+      "lon": 76.86167
+    },
+    {
+      "id": "place/shahabad markanda",
+      "kind": "town",
+      "name": "Shahabad Markanda",
+      "km": 173.768,
+      "lateralM": 270.5,
+      "lat": 30.16801,
+      "lon": 76.86415
+    },
+    {
+      "id": "place/ambala",
+      "kind": "city",
+      "name": "Ambala",
+      "km": 199.824,
+      "lateralM": -1.8,
+      "lat": 30.37807,
+      "lon": 76.76464
+    },
+    {
+      "id": "place/ambala cantt",
+      "kind": "town",
+      "name": "Ambala Cantt",
+      "km": 199.824,
+      "lateralM": -1.8,
+      "lat": 30.37807,
+      "lon": 76.76464
+    },
+    {
+      "id": "place/devi nagar",
+      "kind": "town",
+      "name": "Devi Nagar",
+      "km": 200.418,
+      "lateralM": 513.8,
+      "lat": 30.38504,
+      "lon": 76.76272
+    },
+    {
+      "id": "N/302560567:town",
+      "kind": "town",
+      "name": "Rajpura",
+      "km": 219.152,
+      "lateralM": -799.0,
+      "lat": 30.47769,
+      "lon": 76.59377
+    },
+    {
+      "id": "place/rajpura",
+      "kind": "town",
+      "name": "Rajpura",
+      "km": 219.717,
+      "lateralM": -39.3,
+      "lat": 30.48628,
+      "lon": 76.59362
+    },
+    {
+      "id": "place/canal colony",
+      "kind": "town",
+      "name": "Canal Colony",
+      "km": 220.08,
+      "lateralM": -8480.0,
+      "lat": 30.42816,
+      "lon": 76.53681
+    },
+    {
+      "id": "place/sural bari",
+      "kind": "town",
+      "name": "Sural Bari",
+      "km": 225.844,
+      "lateralM": 4824.8,
+      "lat": 30.55553,
+      "lon": 76.57242
+    },
+    {
+      "id": "place/ugana",
+      "kind": "town",
+      "name": "Ugana",
+      "km": 228.865,
+      "lateralM": -83.6,
+      "lat": 30.5376,
+      "lon": 76.51545
+    },
+    {
+      "id": "place/rajpura tahsil",
+      "kind": "town",
+      "name": "Rajpura Tahsil",
+      "km": 228.865,
+      "lateralM": -83.6,
+      "lat": 30.5376,
+      "lon": 76.51545
+    },
+    {
+      "id": "N/3387478260:village",
+      "kind": "village",
+      "name": "Sarai Banjara",
+      "km": 228.9,
+      "lateralM": 566.6,
+      "lat": 30.54242,
+      "lon": 76.51931
+    },
+    {
+      "id": "N/5996268693:village",
+      "kind": "village",
+      "name": "Basantpura",
+      "km": 229.097,
+      "lateralM": -485.4,
+      "lat": 30.53604,
+      "lon": 76.51091
+    },
+    {
+      "id": "place/karauri",
+      "kind": "town",
+      "name": "Karauri",
+      "km": 238.692,
+      "lateralM": -4588.0,
+      "lat": 30.55993,
+      "lon": 76.4038
+    },
+    {
+      "id": "place/madhopur",
+      "kind": "town",
+      "name": "Madhopur",
+      "km": 241.244,
+      "lateralM": -1286.3,
+      "lat": 30.59773,
+      "lon": 76.40233
+    },
+    {
+      "id": "N/302568211:town",
+      "kind": "town",
+      "name": "Sirhind",
+      "km": 244.285,
+      "lateralM": 196.4,
+      "lat": 30.62502,
+      "lon": 76.3854
+    },
+    {
+      "id": "place/fatehgarh sahib tahsil",
+      "kind": "town",
+      "name": "Fatehgarh Sahib Tahsil",
+      "km": 244.285,
+      "lateralM": 196.4,
+      "lat": 30.62502,
+      "lon": 76.3854
+    },
+    {
+      "id": "place/sirhind",
+      "kind": "town",
+      "name": "Sirhind",
+      "km": 244.443,
+      "lateralM": -79.7,
+      "lat": 30.62381,
+      "lon": 76.38236
+    },
+    {
+      "id": "N/302568214:town",
+      "kind": "town",
+      "name": "Mandi Gobindgarh",
+      "km": 252.581,
+      "lateralM": -1535.1,
+      "lat": 30.65183,
+      "lon": 76.29987
+    },
+    {
+      "id": "place/mandi gobindgarh",
+      "kind": "town",
+      "name": "Mandi Gobindgarh",
+      "km": 253.76,
+      "lateralM": 6.4,
+      "lat": 30.66934,
+      "lon": 76.29747
+    },
+    {
+      "id": "place/amloh tahsil",
+      "kind": "town",
+      "name": "Amloh Tahsil",
+      "km": 253.76,
+      "lateralM": 6.4,
+      "lat": 30.66934,
+      "lon": 76.29747
+    },
+    {
+      "id": "place/jasran",
+      "kind": "town",
+      "name": "Jasran",
+      "km": 253.848,
+      "lateralM": -224.2,
+      "lat": 30.668,
+      "lon": 76.29539
+    },
+    {
+      "id": "place/mandi gobind garh",
+      "kind": "town",
+      "name": "Mandi Gobind Garh",
+      "km": 253.93,
+      "lateralM": -189.6,
+      "lat": 30.66866,
+      "lon": 76.29484
+    },
+    {
+      "id": "N/2315851297:city",
+      "kind": "city",
+      "name": "Khanna",
+      "km": 261.521,
+      "lateralM": -847.7,
+      "lat": 30.70062,
+      "lon": 76.22208
+    },
+    {
+      "id": "place/khanna",
+      "kind": "town",
+      "name": "Khanna",
+      "km": 261.877,
+      "lateralM": -5.8,
+      "lat": 30.70877,
+      "lon": 76.22349
+    },
+    {
+      "id": "N/2314324329:village",
+      "kind": "village",
+      "name": "Khanna Khurd",
+      "km": 262.675,
+      "lateralM": -2355.4,
+      "lat": 30.69461,
+      "lon": 76.20334
+    },
+    {
+      "id": "place/bhatian",
+      "kind": "town",
+      "name": "Bhatian",
+      "km": 263.935,
+      "lateralM": -641.6,
+      "lat": 30.71381,
+      "lon": 76.20122
+    },
+    {
+      "id": "place/khanna tahsil",
+      "kind": "town",
+      "name": "Khanna Tahsil",
+      "km": 263.935,
+      "lateralM": -641.6,
+      "lat": 30.71381,
+      "lon": 76.20122
+    },
+    {
+      "id": "place/jandali",
+      "kind": "town",
+      "name": "Jandali",
+      "km": 266.661,
+      "lateralM": -20271.9,
+      "lat": 30.57644,
+      "lon": 76.06895
+    },
+    {
+      "id": "place/doraha",
+      "kind": "town",
+      "name": "Doraha",
+      "km": 281.554,
+      "lateralM": -8.3,
+      "lat": 30.80385,
+      "lon": 76.04368
+    },
+    {
+      "id": "place/payal tahsil",
+      "kind": "town",
+      "name": "Payal Tahsil",
+      "km": 281.554,
+      "lateralM": -8.3,
+      "lat": 30.80385,
+      "lon": 76.04368
+    },
+    {
+      "id": "place/dhandari kalan",
+      "kind": "town",
+      "name": "Dhandari Kalan",
+      "km": 294.828,
+      "lateralM": -562.8,
+      "lat": 30.86348,
+      "lon": 75.91903
+    },
+    {
+      "id": "N/2968388870:village",
+      "kind": "village",
+      "name": "Dhandari Kalan",
+      "km": 295.058,
+      "lateralM": -641.6,
+      "lat": 30.864,
+      "lon": 75.91649
+    },
+    {
+      "id": "place/ludhiana",
+      "kind": "city",
+      "name": "Ludhiana",
+      "km": 303.329,
+      "lateralM": 46.8,
+      "lat": 30.9128,
+      "lon": 75.84816
+    },
+    {
+      "id": "place/ludhiana (west) tahsil",
+      "kind": "town",
+      "name": "Ludhiana (West) Tahsil",
+      "km": 303.329,
+      "lateralM": 46.8,
+      "lat": 30.9128,
+      "lon": 75.84816
+    },
+    {
+      "id": "place/landhowal",
+      "kind": "town",
+      "name": "Landhowal",
+      "km": 312.155,
+      "lateralM": -1409.0,
+      "lat": 30.97955,
+      "lon": 75.79143
+    },
+    {
+      "id": "place/jagraon tahsil",
+      "kind": "town",
+      "name": "Jagraon Tahsil",
+      "km": 316.0,
+      "lateralM": -15052.9,
+      "lat": 30.97566,
+      "lon": 75.6314
+    },
+    {
+      "id": "N/103898968:town",
+      "kind": "town",
+      "name": "Goraya",
+      "km": 327.301,
+      "lateralM": 341.4,
+      "lat": 31.12083,
+      "lon": 75.7787
+    },
+    {
+      "id": "place/chachrari",
+      "kind": "town",
+      "name": "Chachrari",
+      "km": 328.3,
+      "lateralM": 0.1,
+      "lat": 31.12989,
+      "lon": 75.77417
+    },
+    {
+      "id": "place/kutbewal",
+      "kind": "town",
+      "name": "Kutbewal",
+      "km": 335.36,
+      "lateralM": -6.4,
+      "lat": 31.0784,
+      "lon": 75.77922
+    },
+    {
+      "id": "place/phillaur tahsil",
+      "kind": "town",
+      "name": "Phillaur Tahsil",
+      "km": 335.36,
+      "lateralM": -6.4,
+      "lat": 31.0784,
+      "lon": 75.77922
+    },
+    {
+      "id": "place/goraya",
+      "kind": "town",
+      "name": "Goraya",
+      "km": 339.484,
+      "lateralM": -3143.6,
+      "lat": 31.11369,
+      "lon": 75.74246
+    },
+    {
+      "id": "N/103907978:town",
+      "kind": "town",
+      "name": "Phagwara",
+      "km": 350.5,
+      "lateralM": 520.9,
+      "lat": 31.22067,
+      "lon": 75.76965
+    },
+    {
+      "id": "place/phagwara",
+      "kind": "town",
+      "name": "Phagwara",
+      "km": 350.505,
+      "lateralM": -2.6,
+      "lat": 31.21758,
+      "lon": 75.76544
+    },
+    {
+      "id": "place/phagwara tahsil",
+      "kind": "town",
+      "name": "Phagwara Tahsil",
+      "km": 357.884,
+      "lateralM": 8.1,
+      "lat": 31.26265,
+      "lon": 75.70687
+    },
+    {
+      "id": "place/jalandhar",
+      "kind": "city",
+      "name": "Jalandhar",
+      "km": 377.861,
+      "lateralM": 50.6,
+      "lat": 31.38058,
+      "lon": 75.54264
+    },
+    {
+      "id": "place/jalandhar i tahsil",
+      "kind": "town",
+      "name": "Jalandhar I Tahsil",
+      "km": 377.861,
+      "lateralM": 50.6,
+      "lat": 31.38058,
+      "lon": 75.54264
+    },
+    {
+      "id": "N/302575508:town",
+      "kind": "town",
+      "name": "Kartarpur",
+      "km": 385.2,
+      "lateralM": 993.8,
+      "lat": 31.43972,
+      "lon": 75.49891
+    },
+    {
+      "id": "place/jalandhar ii tahsil",
+      "kind": "town",
+      "name": "Jalandhar II Tahsil",
+      "km": 385.2,
+      "lateralM": 993.8,
+      "lat": 31.43972,
+      "lon": 75.49891
+    },
+    {
+      "id": "place/kartarpur",
+      "kind": "town",
+      "name": "Kartarpur",
+      "km": 385.283,
+      "lateralM": 25.7,
+      "lat": 31.43292,
+      "lon": 75.49184
+    },
+    {
+      "id": "place/bhulath tahsil",
+      "kind": "town",
+      "name": "Bhulath Tahsil",
+      "km": 388.428,
+      "lateralM": 6463.8,
+      "lat": 31.49768,
+      "lon": 75.48975
+    },
+    {
+      "id": "place/bakarpur miyani",
+      "kind": "town",
+      "name": "Bakarpur Miyani",
+      "km": 401.41,
+      "lateralM": -245.5,
+      "lat": 31.49705,
+      "lon": 75.33368
+    },
+    {
+      "id": "place/kapurthala tahsil",
+      "kind": "town",
+      "name": "Kapurthala Tahsil",
+      "km": 401.41,
+      "lateralM": -245.5,
+      "lat": 31.49705,
+      "lon": 75.33368
+    },
+    {
+      "id": "N/4898053309:village",
+      "kind": "village",
+      "name": "Butari",
+      "km": 416.043,
+      "lateralM": -154.3,
+      "lat": 31.55303,
+      "lon": 75.19072
+    },
+    {
+      "id": "place/fatehwal",
+      "kind": "town",
+      "name": "Fatehwal",
+      "km": 416.778,
+      "lateralM": -43.4,
+      "lat": 31.55601,
+      "lon": 75.18337
+    },
+    {
+      "id": "place/baba bakala tahsil",
+      "kind": "town",
+      "name": "Baba Bakala Tahsil",
+      "km": 416.778,
+      "lateralM": -43.4,
+      "lat": 31.55601,
+      "lon": 75.18337
+    },
+    {
+      "id": "N/3311896692:village",
+      "kind": "village",
+      "name": "Jandiala",
+      "km": 430.748,
+      "lateralM": -3838.6,
+      "lat": 31.56086,
+      "lon": 75.02761
+    },
+    {
+      "id": "place/janian",
+      "kind": "town",
+      "name": "Janian",
+      "km": 431.459,
+      "lateralM": -3719.5,
+      "lat": 31.56379,
+      "lon": 75.02063
+    },
+    {
+      "id": "N/6055872674:village",
+      "kind": "village",
+      "name": "Qila Jiwan Singh",
+      "km": 437.232,
+      "lateralM": 635.7,
+      "lat": 31.61677,
+      "lon": 74.97439
+    },
+    {
+      "id": "place/mananwala khurd",
+      "kind": "town",
+      "name": "Mananwala Khurd",
+      "km": 437.792,
+      "lateralM": -22.3,
+      "lat": 31.61262,
+      "lon": 74.96658
+    },
+    {
+      "id": "place/amritsar ii tahsil",
+      "kind": "town",
+      "name": "Amritsar II Tahsil",
+      "km": 437.792,
+      "lateralM": -22.3,
+      "lat": 31.61262,
+      "lon": 74.96658
+    },
+    {
+      "id": "place/amritsar",
+      "kind": "city",
+      "name": "Amritsar",
+      "km": 448.0,
+      "lateralM": 325.2,
+      "lat": 31.6344,
+      "lon": 74.85857
+    },
+    {
+      "id": "place/amritsar i tahsil",
+      "kind": "town",
+      "name": "Amritsar I Tahsil",
+      "km": 448.0,
+      "lateralM": 325.2,
+      "lat": 31.6344,
+      "lon": 74.85857
+    },
+    {
+      "id": "place/ajnala tahsil",
+      "kind": "town",
+      "name": "Ajnala Tahsil",
+      "km": 448.0,
+      "lateralM": 13700.3,
+      "lat": 31.7621,
+      "lon": 74.8296
+    }
+  ],
+  "landuses": [
+    {
+      "id": "W/1354558641:residential",
+      "kind": "residential",
+      "name": "Saraswati Ganga Yamuna",
+      "km": 0.0,
+      "lateralM": -1795.9
+    },
+    {
+      "id": "W/259618943:industrial",
+      "kind": "industrial",
+      "name": "Panipat Refinery",
+      "km": 93.4,
+      "lateralM": -9936.8
+    },
+    {
+      "id": "W/259662844:industrial",
+      "kind": "industrial",
+      "name": "Panipat Refinery",
+      "km": 95.251,
+      "lateralM": -8862.0
+    },
+    {
+      "id": "W/259651725:industrial",
+      "kind": "industrial",
+      "name": "Panipat Refinery",
+      "km": 95.739,
+      "lateralM": -7451.1
+    },
+    {
+      "id": "W/259764843:residential",
+      "kind": "residential",
+      "name": "Panipat Refinery Township",
+      "km": 100.783,
+      "lateralM": -5512.4
+    },
+    {
+      "id": "W/228614010:residential",
+      "kind": "residential",
+      "name": "Sector 19",
+      "km": 120.0,
+      "lateralM": 232.7
+    },
+    {
+      "id": "W/392090790:industrial",
+      "kind": "industrial",
+      "name": "Rajpura Thermal Power Plant",
+      "km": 225.844,
+      "lateralM": 4824.8
+    }
+  ],
+  "highways": [
+    {
+      "id": "road/0.0/Vikas Marg",
+      "kind": "primary",
+      "name": "Vikas Marg",
+      "ref": "",
+      "km": 0.0,
+      "lateralM": 4252.6
+    },
+    {
+      "id": "road/0.0/Old Delhi Gurgaon Road",
+      "kind": "primary",
+      "name": "Old Delhi Gurgaon Road",
+      "ref": "",
+      "km": 0.0,
+      "lateralM": -14483.1
+    },
+    {
+      "id": "road/7.9/B and C Block Road",
+      "kind": "primary",
+      "name": "B and C Block Road",
+      "ref": "",
+      "km": 7.887,
+      "lateralM": -150.9
+    },
+    {
+      "id": "road/7.9/GT Road",
+      "kind": "primary",
+      "name": "GT Road",
+      "ref": "",
+      "km": 7.948,
+      "lateralM": 297.9
+    },
+    {
+      "id": "road/8.1/B and C Block Road",
+      "kind": "primary",
+      "name": "B and C Block Road",
+      "ref": "",
+      "km": 8.056,
+      "lateralM": 83.6
+    },
+    {
+      "id": "road/26.3/Bawana road",
+      "kind": "primary",
+      "name": "Bawana road",
+      "ref": "",
+      "km": 26.259,
+      "lateralM": -20.2
+    },
+    {
+      "id": "W/1064010625:trunk",
+      "kind": "trunk",
+      "name": "Sonipat-Baghpat Road",
+      "ref": "",
+      "km": 36.06,
+      "lateralM": 15932.2
+    },
+    {
+      "id": "W/169288005:secondary",
+      "kind": "secondary",
+      "name": "Israna - Ganaur Rd",
+      "ref": "",
+      "km": 58.838,
+      "lateralM": 56.1
+    },
+    {
+      "id": "road/70.4/Grand Trunk Road",
+      "kind": "primary",
+      "name": "Grand Trunk Road",
+      "ref": "",
+      "km": 70.434,
+      "lateralM": 61.1
+    },
+    {
+      "id": "W/228423281:trunk",
+      "kind": "trunk",
+      "name": "Grand Trunk Road",
+      "ref": "",
+      "km": 98.095,
+      "lateralM": 328.0
+    },
+    {
+      "id": "road/98.4/Grand Trunk Road",
+      "kind": "primary",
+      "name": "Grand Trunk Road",
+      "ref": "",
+      "km": 98.412,
+      "lateralM": 301.9
+    },
+    {
+      "id": "road/125.1/Grand Trunk Road",
+      "kind": "primary",
+      "name": "Grand Trunk Road",
+      "ref": "",
+      "km": 125.106,
+      "lateralM": 1718.3
+    },
+    {
+      "id": "road/173.6/Grand Trunk Road",
+      "kind": "primary",
+      "name": "Grand Trunk Road",
+      "ref": "",
+      "km": 173.569,
+      "lateralM": 15.5
+    },
+    {
+      "id": "road/173.8/Idgah Road",
+      "kind": "primary",
+      "name": "Idgah Road",
+      "ref": "",
+      "km": 173.768,
+      "lateralM": 270.5
+    },
+    {
+      "id": "W/228423388:trunk",
+      "kind": "trunk",
+      "name": "Grand Trunk Road",
+      "ref": "",
+      "km": 173.812,
+      "lateralM": 157.5
+    },
+    {
+      "id": "road/199.5/shukul kund road",
+      "kind": "primary",
+      "name": "shukul kund road",
+      "ref": "",
+      "km": 199.515,
+      "lateralM": 466.6
+    },
+    {
+      "id": "W/1293832585:trunk",
+      "kind": "trunk",
+      "name": "Rajpura Road",
+      "ref": "",
+      "km": 220.08,
+      "lateralM": -8480.0
+    },
+    {
+      "id": "road/228.9/Grand Trunk Road",
+      "kind": "primary",
+      "name": "Grand Trunk Road",
+      "ref": "",
+      "km": 228.865,
+      "lateralM": -83.6
+    },
+    {
+      "id": "road/229.1/Grand Trunk Road",
+      "kind": "primary",
+      "name": "Grand Trunk Road",
+      "ref": "",
+      "km": 229.113,
+      "lateralM": -446.1
+    },
+    {
+      "id": "W/332871644:primary",
+      "kind": "primary",
+      "name": "Sirhind Road",
+      "ref": "",
+      "km": 238.692,
+      "lateralM": -4588.0
+    },
+    {
+      "id": "W/1295978251:primary",
+      "kind": "primary",
+      "name": "Sirhind Road",
+      "ref": "",
+      "km": 241.244,
+      "lateralM": -1286.3
+    },
+    {
+      "id": "road/244.4/Fatehgarh Sahib -Sirhind Road",
+      "kind": "primary",
+      "name": "Fatehgarh Sahib -Sirhind Road",
+      "ref": "",
+      "km": 244.443,
+      "lateralM": -79.7
+    },
+    {
+      "id": "road/253.8/Grand Trunk Road",
+      "kind": "primary",
+      "name": "Grand Trunk Road",
+      "ref": "",
+      "km": 253.76,
+      "lateralM": 6.4
+    },
+    {
+      "id": "road/253.8/State Highway 12A",
+      "kind": "primary",
+      "name": "State Highway 12A",
+      "ref": "",
+      "km": 253.848,
+      "lateralM": -224.2
+    },
+    {
+      "id": "road/253.9/State Highway 12A",
+      "kind": "primary",
+      "name": "State Highway 12A",
+      "ref": "",
+      "km": 253.93,
+      "lateralM": -189.6
+    },
+    {
+      "id": "road/254.4/Grand Trunk Road",
+      "kind": "primary",
+      "name": "Grand Trunk Road",
+      "ref": "",
+      "km": 254.445,
+      "lateralM": -672.1
+    },
+    {
+      "id": "road/261.9/Railway Road",
+      "kind": "primary",
+      "name": "Railway Road",
+      "ref": "",
+      "km": 261.877,
+      "lateralM": -5.8
+    },
+    {
+      "id": "W/365882459:secondary",
+      "kind": "secondary",
+      "name": "KHANNA-MALERKOTLA ROAD",
+      "ref": "",
+      "km": 262.471,
+      "lateralM": -541.5
+    },
+    {
+      "id": "W/222638391:secondary",
+      "kind": "secondary",
+      "name": "KHANNA-SAMRALA ROAD",
+      "ref": "",
+      "km": 262.804,
+      "lateralM": -8.9
+    },
+    {
+      "id": "W/365883532:trunk",
+      "kind": "trunk",
+      "name": "Grand Trunk Road",
+      "ref": "",
+      "km": 263.935,
+      "lateralM": -641.6
+    },
+    {
+      "id": "road/281.6/Railway Road",
+      "kind": "primary",
+      "name": "Railway Road",
+      "ref": "",
+      "km": 281.554,
+      "lateralM": -8.3
+    },
+    {
+      "id": "road/281.6/Railway Road, old grain market",
+      "kind": "primary",
+      "name": "Railway Road, old grain market",
+      "ref": "",
+      "km": 281.558,
+      "lateralM": -172.2
+    },
+    {
+      "id": "road/281.7/Railway Road",
+      "kind": "primary",
+      "name": "Railway Road",
+      "ref": "",
+      "km": 281.695,
+      "lateralM": -303.3
+    },
+    {
+      "id": "road/303.2/Sher Shah Suri Marg - GT Road Flyover",
+      "kind": "primary",
+      "name": "Sher Shah Suri Marg - GT Road Flyover",
+      "ref": "",
+      "km": 303.178,
+      "lateralM": 73.0
+    },
+    {
+      "id": "road/303.3/Iqbal Hospital Road",
+      "kind": "primary",
+      "name": "Iqbal Hospital Road",
+      "ref": "",
+      "km": 303.322,
+      "lateralM": -100.0
+    },
+    {
+      "id": "road/312.2/National Highway NH-44",
+      "kind": "primary",
+      "name": "National Highway NH-44",
+      "ref": "",
+      "km": 312.155,
+      "lateralM": -1409.0
+    },
+    {
+      "id": "road/350.5/Bhagatpura Road",
+      "kind": "primary",
+      "name": "Bhagatpura Road",
+      "ref": "",
+      "km": 350.505,
+      "lateralM": -2.6
+    },
+    {
+      "id": "W/1289351684:trunk",
+      "kind": "trunk",
+      "name": "Phagwara Hoshiarpur Road",
+      "ref": "",
+      "km": 352.337,
+      "lateralM": 3830.3
+    },
+    {
+      "id": "W/1289351685:trunk",
+      "kind": "trunk",
+      "name": "Phagwara Hoshiarpur Road",
+      "ref": "",
+      "km": 352.778,
+      "lateralM": 5066.5
+    },
+    {
+      "id": "road/377.9/GT road",
+      "kind": "primary",
+      "name": "GT road",
+      "ref": "",
+      "km": 377.861,
+      "lateralM": 50.6
+    },
+    {
+      "id": "W/1109663489:trunk",
+      "kind": "trunk",
+      "name": "GT road",
+      "ref": "",
+      "km": 378.178,
+      "lateralM": 178.8
+    },
+    {
+      "id": "road/378.2/GT road",
+      "kind": "primary",
+      "name": "GT road",
+      "ref": "",
+      "km": 378.192,
+      "lateralM": -108.7
+    },
+    {
+      "id": "W/171000801:secondary",
+      "kind": "secondary",
+      "name": "Alawalpur Road Kartarpurs",
+      "ref": "",
+      "km": 385.2,
+      "lateralM": 1230.1
+    },
+    {
+      "id": "road/385.3/Kapurthala Road",
+      "kind": "primary",
+      "name": "Kapurthala Road",
+      "ref": "",
+      "km": 385.283,
+      "lateralM": 25.7
+    },
+    {
+      "id": "W/319607566:trunk",
+      "kind": "trunk",
+      "name": "GT Road;Sher Shah Suri Marg",
+      "ref": "",
+      "km": 401.148,
+      "lateralM": -197.0
+    },
+    {
+      "id": "W/319607574:trunk",
+      "kind": "trunk",
+      "name": "GT Road; Sher Shah Suri Marg",
+      "ref": "",
+      "km": 401.41,
+      "lateralM": -245.5
+    },
+    {
+      "id": "road/416.8/GT Road;Sher Shah Suri Marg",
+      "kind": "primary",
+      "name": "GT Road;Sher Shah Suri Marg",
+      "ref": "",
+      "km": 416.778,
+      "lateralM": -43.4
+    },
+    {
+      "id": "road/431.5/Jandiala To Tarantaran Road",
+      "kind": "primary",
+      "name": "Jandiala To Tarantaran Road",
+      "ref": "",
+      "km": 431.459,
+      "lateralM": -3719.5
+    },
+    {
+      "id": "road/437.8/GT Road;Sher Shah Suri Marg",
+      "kind": "primary",
+      "name": "GT Road;Sher Shah Suri Marg",
+      "ref": "",
+      "km": 437.792,
+      "lateralM": -22.3
+    },
+    {
+      "id": "road/448.0/GT Road;Sher Shah Suri Marg",
+      "kind": "primary",
+      "name": "GT Road;Sher Shah Suri Marg",
+      "ref": "",
+      "km": 448.0,
+      "lateralM": 325.2
+    }
+  ]
+}

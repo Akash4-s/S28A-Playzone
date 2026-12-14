@@ -1,0 +1,6 @@
+[
+  { "assetId": "COACH_ICF_GENERAL", "coachType": "GENERAL", "massKg": 39500, "lengthMeters": 21.34, "maxServiceBrakeForceN": 55000, "doorCountPerSide": 3, "dataStatus": "REPRESENTATIVE_REFERENCE" },
+  { "assetId": "COACH_ICF_SECOND_SITTING", "coachType": "SECOND_SITTING", "massKg": 40000, "lengthMeters": 21.34, "maxServiceBrakeForceN": 55000, "doorCountPerSide": 2, "dataStatus": "REPRESENTATIVE_REFERENCE" },
+  { "assetId": "COACH_ICF_AC_CHAIR_CAR", "coachType": "AC_CHAIR_CAR", "massKg": 46000, "lengthMeters": 21.34, "maxServiceBrakeForceN": 62000, "doorCountPerSide": 2, "dataStatus": "REPRESENTATIVE_REFERENCE" },
+  { "assetId": "COACH_ICF_SLR_GUARD", "coachType": "GUARD_VAN", "massKg": 38000, "lengthMeters": 21.34, "maxServiceBrakeForceN": 52000, "doorCountPerSide": 2, "dataStatus": "REPRESENTATIVE_REFERENCE" }
+]

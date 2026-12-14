@@ -1,0 +1,19 @@
+[
+  {
+    "routeId": "DELHI_AMRITSAR_V1",
+    "corridorId": "DELHI_AMRITSAR_CORRIDOR",
+    "name": "New Delhi - Amritsar Junction Mainline",
+    "originStationCode": "NDLS",
+    "destinationStationCode": "ASR",
+    "nominalDistanceKm": 448,
+    "distanceNote": "Provisional corridor length; candidate listings report 447-448 km.",
+    "version": "1.0.0-candidate",
+    "electrified": true,
+    "trackGaugeMm": 1676,
+    "dataStatus": "PENDING_VERIFICATION",
+    "chunkBoundsStationCodes": [
+      "NDLS", "SNP", "PNP", "KUN", "KKDE", "UMB", "RPJ", "KNN", "LDH", "PGW", "JUC", "BEAS", "ASR"
+    ],
+    "lastVerifiedAt": null
+  }
+]

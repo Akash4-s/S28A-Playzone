@@ -1,0 +1,9 @@
+[
+  { "signalId": "SIG_NDLS_OUT", "trackEdgeId": "EDGE_NDLS_SNP", "offsetMeters": 800, "aspectModel": "THREE_ASPECT_MVP", "defaultState": "PROCEED", "dataStatus": "SIMULATED" },
+  { "signalId": "SIG_SNP_HOME", "trackEdgeId": "EDGE_NDLS_SNP", "offsetMeters": 43800, "aspectModel": "THREE_ASPECT_MVP", "defaultState": "CAUTION", "dataStatus": "SIMULATED" },
+  { "signalId": "SIG_SNP_OUT", "trackEdgeId": "EDGE_SNP_PNP", "offsetMeters": 700, "aspectModel": "THREE_ASPECT_MVP", "defaultState": "PROCEED", "dataStatus": "SIMULATED" },
+  { "signalId": "SIG_UMB_HOME", "trackEdgeId": "EDGE_KKDE_UMB", "offsetMeters": 40500, "aspectModel": "THREE_ASPECT_MVP", "defaultState": "CAUTION", "dataStatus": "SIMULATED" },
+  { "signalId": "SIG_LDH_HOME", "trackEdgeId": "EDGE_KNN_LDH", "offsetMeters": 40500, "aspectModel": "THREE_ASPECT_MVP", "defaultState": "CAUTION", "dataStatus": "SIMULATED" },
+  { "signalId": "SIG_JUC_HOME", "trackEdgeId": "EDGE_PGW_JUC", "offsetMeters": 19500, "aspectModel": "THREE_ASPECT_MVP", "defaultState": "CAUTION", "dataStatus": "SIMULATED" },
+  { "signalId": "SIG_ASR_HOME", "trackEdgeId": "EDGE_BEAS_ASR", "offsetMeters": 40500, "aspectModel": "THREE_ASPECT_MVP", "defaultState": "CAUTION", "dataStatus": "SIMULATED" }
+]

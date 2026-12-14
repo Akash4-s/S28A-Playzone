@@ -1,0 +1,20 @@
+[
+  {
+    "trainNumber": "12497",
+    "officialName": "Shane Punjab Express",
+    "category": "INTERCITY",
+    "corridorId": "DELHI_AMRITSAR_CORRIDOR",
+    "sourceStationCode": "NDLS",
+    "destinationStationCode": "ASR",
+    "runningDays": ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"],
+    "active": true,
+    "dataStatus": "PENDING_VERIFICATION",
+    "sourceReferences": [
+      "https://disha.rpunia.com/train/12497/timetable",
+      "https://www.confirmtkt.com/train-schedule/12497",
+      "https://test2.erail.in/train-enquiry/12497"
+    ],
+    "notes": "Candidate first-release service. Distance discrepancy (447 vs 448 km) and timings must be verified against an authorised timetable source before production.",
+    "lastVerifiedAt": null
+  }
+]

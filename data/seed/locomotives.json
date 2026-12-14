@@ -1,0 +1,34 @@
+[
+  {
+    "assetId": "LOCO_WAP7_CANDIDATE",
+    "modelCode": "WAP-7",
+    "tractionType": "ELECTRIC_25KV_AC",
+    "role": "PASSENGER",
+    "massKg": 123000,
+    "lengthMeters": 20.56,
+    "maxTractiveEffortN": 322000,
+    "maxPowerW": 4500000,
+    "maxServiceBrakeForceN": 220000,
+    "maxEmergencyBrakeForceN": 340000,
+    "maxDesignSpeedKmh": 140,
+    "rollingResistanceCoeff": 0.0014,
+    "aeroDragCoeff": 2.8,
+    "dataStatus": "REPRESENTATIVE_REFERENCE"
+  },
+  {
+    "assetId": "LOCO_WAP5_REF",
+    "modelCode": "WAP-5",
+    "tractionType": "ELECTRIC_25KV_AC",
+    "role": "PASSENGER",
+    "massKg": 78000,
+    "lengthMeters": 18.16,
+    "maxTractiveEffortN": 258000,
+    "maxPowerW": 4000000,
+    "maxServiceBrakeForceN": 190000,
+    "maxEmergencyBrakeForceN": 290000,
+    "maxDesignSpeedKmh": 160,
+    "rollingResistanceCoeff": 0.0013,
+    "aeroDragCoeff": 2.5,
+    "dataStatus": "REPRESENTATIVE_REFERENCE"
+  }
+]

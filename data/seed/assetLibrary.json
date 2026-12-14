@@ -1,0 +1,10 @@
+[
+  { "assetId": "LOCO_WAP7_CANDIDATE", "category": "LOCOMOTIVE", "version": "1.0.0", "status": "APPROVED_PLACEHOLDER", "addressableKey": "locomotives/wap7_placeholder", "licenseNote": "Placeholder technical spike asset" },
+  { "assetId": "COACH_ICF_GENERAL", "category": "COACH", "version": "1.0.0", "status": "APPROVED_PLACEHOLDER", "addressableKey": "coaches/icf_general_placeholder", "licenseNote": "Placeholder technical spike asset" },
+  { "assetId": "COACH_ICF_SECOND_SITTING", "category": "COACH", "version": "1.0.0", "status": "APPROVED_PLACEHOLDER", "addressableKey": "coaches/icf_2s_placeholder", "licenseNote": "Placeholder technical spike asset" },
+  { "assetId": "COACH_ICF_AC_CHAIR_CAR", "category": "COACH", "version": "1.0.0", "status": "APPROVED_PLACEHOLDER", "addressableKey": "coaches/icf_cc_placeholder", "licenseNote": "Placeholder technical spike asset" },
+  { "assetId": "COACH_ICF_SLR_GUARD", "category": "COACH", "version": "1.0.0", "status": "APPROVED_PLACEHOLDER", "addressableKey": "coaches/icf_slr_placeholder", "licenseNote": "Placeholder technical spike asset" },
+  { "assetId": "KIT_STATION_HERO_NDLS", "category": "STATION", "version": "0.1.0", "status": "PENDING_ART", "addressableKey": "stations/ndls_hero", "licenseNote": "Requires original/licensed artwork" },
+  { "assetId": "KIT_STATION_MODULAR_STD", "category": "STATION", "version": "0.1.0", "status": "APPROVED_PLACEHOLDER", "addressableKey": "stations/modular_standard", "licenseNote": "Placeholder kit" },
+  { "assetId": "TRACK_BG_ELECTRIFIED", "category": "TRACK", "version": "0.1.0", "status": "APPROVED_PLACEHOLDER", "addressableKey": "track/bg_1676_ohe", "licenseNote": "Broad gauge 1676mm procedural spline" }
+]

@@ -1,0 +1,15 @@
+[
+  {
+    "timetableVersionId": "tt_12497_20261211_candidate",
+    "trainNumber": "12497",
+    "effectiveFrom": "2026-12-11",
+    "effectiveTo": null,
+    "timezone": "Asia/Kolkata",
+    "runningDays": ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"],
+    "totalDistanceKm": 448,
+    "durationMinutes": 455,
+    "status": "PENDING_VERIFICATION",
+    "sourceReference": "Third-party candidate listings (Rail Disha / ConfirmTkt / eRail); unverified draft",
+    "publishedAt": null
+  }
+]
