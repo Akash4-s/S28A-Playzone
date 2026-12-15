@@ -239,6 +239,16 @@ function drawIndianFlag(c: CanvasRenderingContext2D, x: number, y: number, w: nu
   c.beginPath(); c.arc(x + w / 2, y + h / 2, h / 7, 0, Math.PI * 2); c.fill();
 }
 
+/** Creates a broad-gauge rail wheel with X-axle rotation baked into geometry to prevent Euler yaw wobble. */
+function createTrainWheel(radius: number, width: number, mat: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
+  const geo = new THREE.CylinderGeometry(radius, radius, width, 16);
+  geo.rotateZ(Math.PI / 2);
+  const wheel = new THREE.Mesh(geo, mat);
+  wheel.position.set(x, y, z);
+  wheel.userData.isTrainWheel = true;
+  return wheel;
+}
+
 /**
  * Real Indian Railways WAP-7 (Ghaziabad / Royapuram) 3D electric locomotive (20.56m).
  * Authentic upright 10-deg cab face, twin windshields + stone guards, headlight pod,
@@ -522,10 +532,8 @@ export function buildRealWap7Mesh(roadNumber = '30264', shed = 'GZB'): THREE.Gro
     });
     g.add(bogie);
     for (const wz of [-1.45, 0, 1.45]) {
-      for (const wx of [-0.95, 0.95]) {
-        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.18, 14), steel);
-        w.rotation.z = Math.PI / 2;
-        w.position.set(wx, 0.46, bz + wz);
+      for (const wx of [-0.85, 0.85]) {
+        const w = createTrainWheel(0.45, 0.14, steel, wx, 0.72, bz + wz);
         tagInspectPart(w, {
           id: `wap7_wheel_${bz < 0 ? 'F' : 'R'}_${wz}_${wx < 0 ? 'L' : 'R'}`,
           name: '1,092mm Forged Steel Flanged Wheel',
@@ -749,10 +757,8 @@ export function buildRealCoachMesh(livery: CoachLivery = 'LHB_RED'): THREE.Group
     });
     g.add(bogie);
     for (const wz of [-1.05, 1.05]) {
-      for (const wx of [-0.95, 0.95]) {
-        const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.16, 12), steel);
-        wh.rotation.z = Math.PI / 2;
-        wh.position.set(wx, 0.45, bz + wz);
+      for (const wx of [-0.85, 0.85]) {
+        const wh = createTrainWheel(0.43, 0.14, steel, wx, 0.71, bz + wz);
         tagInspectPart(wh, {
           id: `coach_wheel_${bz < 0 ? 'F' : 'R'}_${wz}_${wx < 0 ? 'L' : 'R'}`,
           name: '915mm Disk-Braked Coach Wheelset',
@@ -859,9 +865,8 @@ export function buildLhbGeneratorCarMesh(): THREE.Group {
     });
     g.add(bogie);
     for (const wz of [-1.05, 1.05]) {
-      for (const wx of [-0.95, 0.95]) {
-        const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.16, 12), steel);
-        wh.rotation.z = Math.PI / 2; wh.position.set(wx, 0.45, bz + wz);
+      for (const wx of [-0.85, 0.85]) {
+        const wh = createTrainWheel(0.43, 0.14, steel, wx, 0.71, bz + wz);
         tagInspectPart(wh, {
           id: `eog_wheel_${bz < 0 ? 'F' : 'R'}_${wz}_${wx < 0 ? 'L' : 'R'}`,
           name: '915mm Disk-Braked Wheelset',
@@ -978,11 +983,8 @@ export function buildWap4Mesh(): THREE.Group {
     bogie.position.set(0, 0.62, bz); bogie.castShadow = true;
     g.add(bogie);
     for (const wz of [-1.4, 0, 1.4]) {
-      for (const wx of [-0.95, 0.95]) {
-        const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.18, 12), steel);
-        wh.rotation.z = Math.PI / 2;
-        wh.position.set(wx, 0.46, bz + wz);
-        g.add(wh);
+      for (const wx of [-0.85, 0.85]) {
+        g.add(createTrainWheel(0.45, 0.14, steel, wx, 0.72, bz + wz));
       }
     }
   }
@@ -1101,11 +1103,8 @@ export function buildWdp4dMesh(): THREE.Group {
     bogie.position.set(0, 0.62, bz); bogie.castShadow = true;
     g.add(bogie);
     for (const wz of [-1.45, 0, 1.45]) {
-      for (const wx of [-0.95, 0.95]) {
-        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.18, 12), steel);
-        w.rotation.z = Math.PI / 2;
-        w.position.set(wx, 0.46, bz + wz);
-        g.add(w);
+      for (const wx of [-0.85, 0.85]) {
+        g.add(createTrainWheel(0.45, 0.14, steel, wx, 0.72, bz + wz));
       }
     }
   }

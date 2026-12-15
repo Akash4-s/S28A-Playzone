@@ -449,7 +449,7 @@ export function GameCanvas({
       playerWheelMeshes.length = 0;
       trainGroup.traverse((o) => {
         const m = o as THREE.Mesh;
-        if (m.isMesh && m.geometry instanceof THREE.CylinderGeometry && Math.abs(Math.abs(m.rotation.z) - Math.PI / 2) < 0.05) {
+        if (m.isMesh && m.userData?.isTrainWheel === true) {
           playerWheelMeshes.push(m);
         }
       });
@@ -1435,7 +1435,7 @@ export function GameCanvas({
         slot.wrapper.rotation.set(0, cOff.yaw + joltYaw, cOff.bankRad * 0.65 + joltYaw * 0.45);
       });
       for (const wm of playerWheelMeshes) {
-        wm.rotation.y = engine.state.wheelAngleRad;
+        wm.rotation.x = -engine.state.wheelAngleRad;
       }
       for (const vc of vbCars) {
         const cOff = stationRelZ !== null ? trackSplineAt(localNoseZ + vc.z, activePf) : { x: 0, yaw: 0, bankRad: 0, onLoop: false, trackId: 'UP' as const };
