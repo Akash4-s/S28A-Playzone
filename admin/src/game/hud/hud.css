@@ -501,41 +501,151 @@
 .rf-dock-meta span.bad { background: rgba(220, 38, 38, 0.65); border-color: rgba(252, 165, 165, 0.5); color: #fff; }
 .rf-dock-row { display: flex; align-items: center; justify-content: center; gap: 12px; }
 
-/* Circular Throttle & Brake Controls */
-.rf-circ-ctrl {
-  position: relative;
-  width: 68px;
-  height: 68px;
+/* Interactive Vertical Lever Controls (Throttle & Service Brake) */
+.rf-lever-card {
+  width: 72px;
   flex: none;
-  border-radius: 50%;
-  background: rgba(10, 20, 35, 0.34);
-  transition: transform 0.12s, background 0.15s;
-}
-.rf-circ-ctrl:hover:not(.is-disabled) { background: rgba(255, 255, 255, 0.08); }
-.rf-circ-ctrl.is-disabled { opacity: 0.45; cursor: not-allowed; }
-.rf-circ-inner {
-  position: absolute;
-  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
-  pointer-events: none;
+  gap: 3px;
+  padding: 5px 6px;
+  border-radius: 14px;
+  background: rgba(10, 20, 38, 0.44);
+  border: 1px solid rgba(96, 165, 250, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 16px rgba(2, 6, 23, 0.34);
+  transition: border-color 0.16s, background 0.16s, opacity 0.16s;
 }
-.rf-circ-ctrl.thr .rf-circ-inner svg { color: #7dd3fc; }
-.rf-circ-ctrl.brk .rf-circ-inner svg { color: #fca5a5; }
-.rf-circ-inner b { font-size: 11px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-.rf-circ-ctrl input[type="range"] {
-  position: absolute;
-  inset: 0;
+.rf-lever-card.thr.active { border-color: rgba(56, 189, 248, 0.62); background: rgba(10, 24, 48, 0.56); }
+.rf-lever-card.brk.active { border-color: rgba(248, 113, 113, 0.65); background: rgba(28, 14, 24, 0.56); }
+.rf-lever-card.is-disabled { opacity: 0.44; }
+.rf-lever-card.compact { width: 58px; padding: 3px 4px; gap: 2px; border-radius: 12px; }
+
+.rf-lever-step {
+  width: 100%;
+  height: 18px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  touch-action: none;
+  transition: background 0.12s, border-color 0.12s, transform 0.08s;
+}
+.rf-lever-card.compact .rf-lever-step { height: 17px; border-radius: 6px; }
+.rf-lever-card.thr .rf-lever-step:hover:not(:disabled),
+.rf-lever-card.thr .rf-lever-step:active:not(:disabled) { background: rgba(14, 165, 233, 0.42); border-color: rgba(125, 211, 252, 0.65); }
+.rf-lever-card.brk .rf-lever-step:hover:not(:disabled),
+.rf-lever-card.brk .rf-lever-step:active:not(:disabled) { background: rgba(220, 38, 38, 0.45); border-color: rgba(252, 165, 165, 0.65); }
+.rf-lever-step:active:not(:disabled) { transform: scale(0.95); }
+.rf-lever-step:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.rf-lever-track {
+  position: relative;
+  width: 100%;
+  height: 48px;
+  padding: 5px 0;
+  display: flex;
+  justify-content: center;
+  cursor: ns-resize;
+  touch-action: none;
+  outline: none;
+}
+.rf-lever-card.compact .rf-lever-track { height: 40px; }
+.rf-lever-track:focus-visible { box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.6); border-radius: 8px; }
+.rf-lever-card.is-disabled .rf-lever-track { cursor: not-allowed; }
+
+.rf-lever-rail {
+  position: relative;
   width: 100%;
   height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: ew-resize;
+  display: flex;
+  justify-content: center;
 }
-.rf-circ-ctrl.is-disabled input[type="range"] { cursor: not-allowed; }
+.rf-lever-slot {
+  width: 18px;
+  height: 100%;
+  border-radius: 7px;
+  background: rgba(2, 6, 23, 0.68);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+}
+.rf-lever-card.compact .rf-lever-slot { width: 14px; border-radius: 6px; }
+.rf-lever-fill { width: 100%; transition: height 0.06s linear; }
+.rf-lever-card.thr .rf-lever-fill {
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+}
+.rf-lever-card.brk .rf-lever-fill {
+  background: linear-gradient(180deg, #fb7185 0%, #dc2626 100%);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.55);
+}
+
+.rf-lever-knob {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, 50%);
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  transition: bottom 0.06s linear;
+}
+.rf-lever-card.thr .rf-lever-knob {
+  width: 34px;
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #7dd3fc 0%, #0ea5e9 100%);
+  border: 1px solid rgba(224, 242, 254, 0.85);
+  box-shadow: 0 2px 10px rgba(14, 165, 233, 0.65);
+}
+.rf-lever-card.thr.compact .rf-lever-knob { width: 28px; height: 9px; }
+.rf-lever-card.thr .rf-lever-knob > i {
+  width: 20px;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(8, 47, 73, 0.78);
+}
+.rf-lever-card.thr.compact .rf-lever-knob > i { width: 15px; }
+
+.rf-lever-card.brk .rf-lever-knob {
+  width: 24px;
+  height: 10px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #fda4af 0%, #ef4444 100%);
+  border: 1px solid rgba(254, 226, 226, 0.85);
+  box-shadow: 0 2px 10px rgba(239, 68, 68, 0.65);
+}
+.rf-lever-card.brk.compact .rf-lever-knob { width: 20px; height: 9px; }
+.rf-lever-card.brk .rf-lever-knob > i {
+  width: 12px;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(127, 29, 29, 0.65);
+}
+
+.rf-lever-readout {
+  background: transparent;
+  border: 0;
+  padding: 1px 2px 0;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.08;
+  font-family: inherit;
+}
+.rf-lever-readout span { font-size: 9.5px; font-weight: 700; color: #cbd5e1; letter-spacing: 0.01em; }
+.rf-lever-readout strong { font-size: 13px; font-weight: 800; color: #f8fafc; font-variant-numeric: tabular-nums; }
+.rf-lever-card.compact .rf-lever-readout span { font-size: 8.5px; }
+.rf-lever-card.compact .rf-lever-readout strong { font-size: 11px; }
+.rf-lever-card.thr.active .rf-lever-readout strong { color: #7dd3fc; }
+.rf-lever-card.brk.active .rf-lever-readout strong { color: #fca5a5; }
 
 /* Compact Icon-Only Action Buttons + Reverser Segmented Pill */
 .rf-rev-seg {
@@ -787,7 +897,7 @@
   .rf-cell strong { font-size: 12.5px; }
   .rf-dock { padding: 7px 12px 8px; }
   .rf-dock-row { gap: 8px; }
-  .rf-circ-ctrl { width: 62px; height: 62px; }
+  .rf-lever-card { width: 66px; }
   .rf-util-btns { gap: 5px; }
   .rf-ico-btn { width: 35px; height: 35px; }
 }
@@ -894,7 +1004,7 @@
 /* PASSENGER OPERATIONS HUD & LIVE EXCHANGE BANNER */
 .rf-pax-live {
   position: absolute;
-  bottom: 126px;
+  bottom: 172px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 16;
@@ -1116,7 +1226,7 @@
 
 .rf-inspect-card {
   position: absolute;
-  bottom: 128px;
+  bottom: 172px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 20;

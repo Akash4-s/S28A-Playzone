@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Icon } from '../icons';
 import { CAMERA_MODE_LIST, type CameraControlState } from '../cameraController';
 import type { CameraMode, SimulationState } from '../simulation';
 import type { FullscreenController } from '../useFullscreen';
 import type { StationMeta, TimetableResponse } from '../../types';
 import type { HudActions } from './SimulatorHud';
+import { LeverControl } from './LeverControl';
 import { SatelliteMap, type MapPoint } from './SatelliteMap';
 import './mobileHud.css';
 
@@ -23,38 +24,6 @@ export interface MobileHudProps {
 }
 
 type InfoDrawerKind = 'NONE' | 'TRAIN' | 'GEO' | 'ROUTE' | 'PAX' | 'SIGNAL';
-
-function useHoldRepeat(stepFn: () => void, intervalMs = 55) {
-  const timerRef = useRef<number | null>(null);
-  const stepRef = useRef(stepFn);
-  stepRef.current = stepFn;
-
-  const stop = () => {
-    if (timerRef.current !== null) {
-      window.clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-  };
-
-  useEffect(() => stop, []);
-
-  const start = () => {
-    stop();
-    stepRef.current();
-    timerRef.current = window.setInterval(() => stepRef.current(), intervalMs);
-  };
-
-  return {
-    onPointerDown: (e: React.PointerEvent) => {
-      e.preventDefault();
-      (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-      start();
-    },
-    onPointerUp: stop,
-    onPointerCancel: stop,
-    onPointerLeave: stop,
-  };
-}
 
 export function MobileHud({
   hud,
@@ -146,24 +115,6 @@ export function MobileHud({
       : hud.nextSignalAspect !== 'PROCEED'
         ? { label: 'CAUTION', tone: 'warn' }
         : { label: 'CLEAR', tone: 'ok' };
-
-  // Press-and-hold throttle & brake refs reading latest state safely
-  const latestHudRef = useRef(hud);
-  latestHudRef.current = hud;
-
-  const holdThrUp = useHoldRepeat(() => {
-    if (latestHudRef.current.emergencyBrake) return;
-    actions.setThrottle(Math.min(1, latestHudRef.current.throttle + 0.04));
-  });
-  const holdThrDown = useHoldRepeat(() => {
-    actions.setThrottle(Math.max(0, latestHudRef.current.throttle - 0.05));
-  });
-  const holdBrkApply = useHoldRepeat(() => {
-    actions.setBrake(Math.min(1, latestHudRef.current.serviceBrake + 0.05));
-  });
-  const holdBrkRelease = useHoldRepeat(() => {
-    actions.setBrake(Math.max(0, latestHudRef.current.serviceBrake - 0.06));
-  });
 
   const routeCoords = stops.map((s) => stations?.[s.stationCode]);
   const hasRouteCoords = routeCoords.length > 1 && routeCoords.every((c) => c && c.latitude !== null && c.longitude !== null);
@@ -547,35 +498,26 @@ export function MobileHud({
       {/* 5. BOTTOM TRANSPARENT DRIVING CONTROLS DOCK */}
       <div className="mh-bottom-wrap">
         <section className="mh-dock" aria-label="Mobile Driving Controls">
-          {/* Hold Throttle */}
-          <div className="mh-hold-ctrl thr">
-            <button type="button" className="mh-step-btn" disabled={hud.emergencyBrake} aria-label="Increase Throttle" {...holdThrUp}>
-              <Icon name="chevUp" size={14} />
-            </button>
-            <div className="mh-hold-body">
-              <div className="mh-hold-fill"><i style={{ height: `${thrPct}%` }} /></div>
-              <Icon name="throttle" size={17} />
-              <strong>{thrPct}%</strong>
-            </div>
-            <button type="button" className="mh-step-btn" aria-label="Decrease Throttle" {...holdThrDown}>
-              <Icon name="chevDown" size={14} />
-            </button>
-          </div>
+          <LeverControl
+            kind="thr"
+            label="Throttle"
+            compact
+            pct={thrPct}
+            disabled={hud.emergencyBrake}
+            title={`Throttle ${thrPct}% (Drag or hold ^/v)`}
+            ariaLabel="Throttle"
+            onChange={(v) => actions.setThrottle(v / 100)}
+          />
 
-          {/* Hold Brake */}
-          <div className="mh-hold-ctrl brk">
-            <button type="button" className="mh-step-btn" aria-label="Apply Brake" {...holdBrkApply}>
-              <Icon name="chevUp" size={14} />
-            </button>
-            <div className="mh-hold-body">
-              <div className="mh-hold-fill brk"><i style={{ height: `${brkPct}%` }} /></div>
-              <Icon name="brake" size={17} />
-              <strong>{brkPct}%</strong>
-            </div>
-            <button type="button" className="mh-step-btn" aria-label="Release Brake" {...holdBrkRelease}>
-              <Icon name="chevDown" size={14} />
-            </button>
-          </div>
+          <LeverControl
+            kind="brk"
+            label="Brake"
+            compact
+            pct={brkPct}
+            title={`Service Brake ${brkPct}% (Drag or hold ^/v)`}
+            ariaLabel="Service Brake"
+            onChange={(v) => actions.setBrake(v / 100)}
+          />
 
           {/* 3-State Reverser */}
           <div className="mh-rev" role="group" aria-label="Reverser">

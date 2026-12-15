@@ -429,7 +429,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 7px 9px;
+  padding: 6px 8px;
   border-radius: 16px;
   background: var(--mh-glass);
   backdrop-filter: var(--mh-blur);
@@ -437,48 +437,6 @@
   border: 1px solid var(--mh-border);
   box-shadow: 0 10px 28px rgba(2, 6, 23, 0.45);
 }
-
-.mh-hold-ctrl {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  width: 56px;
-  flex: none;
-}
-.mh-step-btn {
-  width: 100%;
-  height: 22px;
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.1);
-  color: #f8fafc;
-  display: grid;
-  place-items: center;
-  touch-action: none;
-}
-.mh-step-btn:active:not(:disabled) { background: rgba(37, 99, 235, 0.78); }
-.mh-step-btn:disabled { opacity: 0.4; }
-
-.mh-hold-body {
-  position: relative;
-  width: 100%;
-  height: 44px;
-  border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(15, 23, 42, 0.52);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-}
-.mh-hold-body svg, .mh-hold-body strong { position: relative; z-index: 1; }
-.mh-hold-body strong { font-size: 10.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.mh-hold-fill { position: absolute; inset: 0; pointer-events: none; display: flex; align-items: flex-end; }
-.mh-hold-fill > i { width: 100%; background: rgba(56, 189, 248, 0.38); transition: height 0.08s linear; }
-.mh-hold-fill.brk > i { background: rgba(239, 68, 68, 0.45); }
 
 .mh-rev {
   display: inline-flex;
@@ -557,9 +515,11 @@
   .mh-info-rail { padding: 4px; gap: 3px; }
   .mh-info-rail button { padding: 4px 7px; font-size: 10px; }
   .mh-dock { padding: 4px 8px; max-width: 620px; width: 100%; margin: 0 auto; }
-  .mh-hold-ctrl { flex-direction: row; width: auto; gap: 3px; }
-  .mh-step-btn { width: 24px; height: 32px; }
-  .mh-hold-body { width: 48px; height: 32px; flex-direction: row; gap: 3px; }
+  .rf-lever-card.compact { width: 54px; padding: 2px 3px; gap: 1px; }
+  .rf-lever-card.compact .rf-lever-step { height: 14px; }
+  .rf-lever-card.compact .rf-lever-track { height: 26px; padding: 3px 0; }
+  .rf-lever-card.compact .rf-lever-readout { flex-direction: row; gap: 3px; }
+  .rf-lever-card.compact .rf-lever-readout span { display: none; }
   .mh-acts { max-width: none; flex-wrap: nowrap; }
   .mh-foot { max-width: 620px; width: 100%; margin: 0 auto; }
 }

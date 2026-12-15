@@ -7,6 +7,7 @@ import { TOP_SPEED_KMH } from '../simulation';
 import type { TimeOfDayMode, WeatherKind } from '../world/weatherSystem';
 import type { StationMeta, TimetableResponse } from '../../types';
 import { MobileHud } from './MobileHud';
+import { LeverControl } from './LeverControl';
 import { SatelliteMap, type MapPoint } from './SatelliteMap';
 import './hud.css';
 
@@ -254,57 +255,6 @@ function CircularSpeedGauge({ speedKmh, over }: { speedKmh: number; over: boolea
         <strong>{Math.round(speedKmh)}</strong>
         <small>km/h</small>
       </div>
-    </div>
-  );
-}
-
-function CircularControlGauge({
-  kind,
-  pct,
-  icon,
-  disabled,
-  title,
-  ariaLabel,
-  onChange,
-}: {
-  kind: 'thr' | 'brk';
-  pct: number;
-  icon: IconName;
-  disabled?: boolean;
-  title: string;
-  ariaLabel: string;
-  onChange: (pct: number) => void;
-}) {
-  const clamped = Math.min(100, Math.max(0, pct));
-  const len = ((clamped / 100) * ARC_SPAN).toFixed(1);
-  const stroke = kind === 'thr' ? '#38bdf8' : '#ef4444';
-  return (
-    <div
-      className={`rf-circ-ctrl ${kind} ${disabled ? 'is-disabled' : ''}`}
-      title={title}
-      onWheel={(e) => {
-        if (disabled) return;
-        e.preventDefault();
-        onChange(Math.min(100, Math.max(0, clamped + (e.deltaY < 0 ? 5 : -5))));
-      }}
-    >
-      <svg viewBox="0 0 80 80" className="rf-arc-svg" aria-hidden="true">
-        <circle cx="40" cy="40" r="30" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="6.5" strokeDasharray={`${ARC_SPAN.toFixed(1)} ${ARC_CIRC.toFixed(1)}`} strokeLinecap="round" transform="rotate(150 40 40)" />
-        <circle cx="40" cy="40" r="30" fill="none" stroke={stroke} strokeWidth="6.5" strokeDasharray={`${len} ${ARC_CIRC.toFixed(1)}`} strokeLinecap="round" transform="rotate(150 40 40)" />
-      </svg>
-      <div className="rf-circ-inner">
-        <Icon name={icon} size={18} />
-        <b>{clamped}%</b>
-      </div>
-      <input
-        type="range"
-        min={0}
-        max={100}
-        value={clamped}
-        disabled={disabled}
-        aria-label={ariaLabel}
-        onChange={(e) => onChange(Number(e.target.value))}
-      />
     </div>
   );
 }
@@ -1131,12 +1081,12 @@ export function SimulatorHud(p: SimulatorHudProps) {
                     onClick={actions.toggleDoors}
                   />
 
-                  <CircularControlGauge
+                  <LeverControl
                     kind="thr"
+                    label="Throttle"
                     pct={thr}
-                    icon="throttle"
                     disabled={hud.emergencyBrake}
-                    title={`Throttle ${thr}% (W / S or drag)`}
+                    title={`Throttle ${thr}% (W / S, drag lever, or hold ^/v)`}
                     ariaLabel="Throttle"
                     onChange={(v) => actions.setThrottle(v / 100)}
                   />
@@ -1165,11 +1115,11 @@ export function SimulatorHud(p: SimulatorHudProps) {
                     />
                   </div>
 
-                  <CircularControlGauge
+                  <LeverControl
                     kind="brk"
+                    label="Brake"
                     pct={brk}
-                    icon="brake"
-                    title={`Service Brake ${brk}% (X or drag)`}
+                    title={`Service Brake ${brk}% (X, drag lever, or hold ^/v)`}
                     ariaLabel="Service brake"
                     onChange={(v) => actions.setBrake(v / 100)}
                   />
