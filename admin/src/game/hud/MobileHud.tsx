@@ -70,6 +70,7 @@ export function MobileHud({
 }: MobileHudProps) {
   const [headerHidden, setHeaderHidden] = useState(false);
   const [infoMenuOpen, setInfoMenuOpen] = useState(false);
+  const [zoomOpen, setZoomOpen] = useState(false);
   const [drawer, setDrawer] = useState<InfoDrawerKind>('NONE');
   const [camOpen, setCamOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -428,11 +429,13 @@ export function MobileHud({
           )}
         </div>
 
-        {/* 4. RIGHT NON-OVERLAPPING ZOOM RAIL */}
-        <div className="mh-zoom-rail" aria-label="Camera Zoom">
-          <button type="button" onClick={actions.zoomIn} aria-label="Zoom In"><Icon name="plus" size={18} /></button>
-          <button type="button" onClick={actions.zoomOut} aria-label="Zoom Out"><Icon name="minus" size={18} /></button>
-        </div>
+        {/* 4. RIGHT NON-OVERLAPPING ZOOM RAIL (OPENED VIA FOOTER ZOOM ICON) */}
+        {zoomOpen && (
+          <div className="mh-zoom-rail" aria-label="Camera Zoom">
+            <button type="button" onClick={actions.zoomIn} aria-label="Zoom In"><Icon name="plus" size={18} /></button>
+            <button type="button" onClick={actions.zoomOut} aria-label="Zoom Out"><Icon name="minus" size={18} /></button>
+          </div>
+        )}
       </div>
 
       {/* Inspected 3D Component Info Banner (when double-tapped or clicked in inspect mode) */}
@@ -646,6 +649,20 @@ export function MobileHud({
             <Icon name="info" size={14} />
             <span>Info</span>
             <Icon name={infoMenuOpen ? 'chevDown' : 'chevUp'} size={12} />
+          </button>
+          <button
+            type="button"
+            className={`mh-foot-btn mh-foot-icon ${zoomOpen ? 'on' : ''}`}
+            onClick={() => {
+              setSettingsOpen(false);
+              setCamOpen(false);
+              setZoomOpen((v) => !v);
+            }}
+            aria-expanded={zoomOpen}
+            aria-label="Toggle Zoom Controls"
+            title="Zoom Controls"
+          >
+            <Icon name="zoomIn" size={14} />
           </button>
           <span className="mh-credit">Developed by AK</span>
         </footer>

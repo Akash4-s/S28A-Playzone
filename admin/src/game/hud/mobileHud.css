@@ -331,17 +331,22 @@
   background: rgba(37, 99, 235, 0.6); color: #fff; font-size: 10.5px; font-weight: 700;
 }
 
-/* Right Non-Overlapping Zoom Rail */
+/* Right Non-Overlapping Zoom Rail (toggled via footer Zoom icon) */
 .mh-zoom-rail {
   pointer-events: auto;
+  margin-left: auto;
+  align-self: flex-end;
   display: flex;
   flex-direction: column;
   gap: 5px;
   padding: 5px;
   border-radius: 999px;
-  background: var(--mh-glass);
+  background: var(--mh-glass-strong);
   backdrop-filter: var(--mh-blur);
-  border: 1px solid var(--mh-border);
+  -webkit-backdrop-filter: var(--mh-blur);
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  box-shadow: 0 12px 28px rgba(2, 6, 23, 0.5);
+  animation: mh-pop-up 0.16s ease-out;
 }
 .mh-zoom-rail button {
   width: 34px;
@@ -527,6 +532,7 @@
   cursor: pointer;
 }
 .mh-foot-btn.on { background: rgba(37, 99, 235, 0.78); border-color: #93c5fd; }
+.mh-foot-btn.mh-foot-icon { padding: 4px 7px; min-height: 24px; justify-content: center; }
 .mh-credit { margin-left: auto; font-size: 9.5px; font-weight: 600; color: rgba(203, 213, 225, 0.68); white-space: nowrap; }
 
 @media (max-width: 440px) {
