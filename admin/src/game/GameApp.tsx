@@ -1,9 +1,24 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { adminApi } from '../api';
 import { getSavedAudioMuted, setSavedAudioMuted } from './audio';
 import { GameCanvas, platformFor } from './GameCanvas';
 import { Icon } from './icons';
 import { JourneyPlanner } from './JourneyPlanner';
+import { CareerDashboard } from './CareerDashboard';
+import { JourneyInterrupted, NotFoundScreen, RecoveryLoading, SessionEnded } from './RecoveryScreens';
+import { navigate, parseRoute, playPath, resultsPath, usePath } from './router';
+import {
+  clearSession,
+  dismissRecovery,
+  loadLastResult,
+  loadSession,
+  recoveryDismissed,
+  saveLastResult,
+  saveSession,
+  updateSnapshot,
+  type PersistedSession,
+} from './sessionStore';
+import type { EngineSnapshot } from './simulation';
 import './lobby/lobby.css';
 import './lobby/mainMenu.css';
 import type {
@@ -60,8 +75,23 @@ function formatClockHhMmSs(totalSec: number): string {
 }
 
 export function GameApp({ onOpenAdmin, introDone = true }: GameAppProps) {
-  const [screen, setScreen] = useState<ScreenMode>('MENU');
-  const [modal, setModal] = useState<ActiveModal>('NONE');
+  // The URL is the single source of truth for which screen / dialog is open (refresh, back/forward & deep links work).
+  const path = usePath();
+  const route = useMemo(() => parseRoute(path), [path]);
+  const screen: ScreenMode = route.kind === 'play' ? 'PLAYING' : route.kind === 'results' ? 'RESULTS' : 'MENU';
+  const modal: ActiveModal =
+    route.kind !== 'game' ? 'NONE'
+      : route.view === 'planner' ? 'SIMULATOR'
+        : route.view === 'mission' ? 'CAREER'
+          : route.view === 'premium' ? 'REWARDS'
+            : route.view === 'settings' ? 'SETTINGS'
+              : 'NONE';
+  const setModal = useCallback((m: ActiveModal) => {
+    navigate(m === 'SIMULATOR' ? '/game' : m === 'CAREER' ? '/game/mission' : m === 'REWARDS' ? '/game/premium' : m === 'SETTINGS' ? '/game/settings' : '/');
+  }, []);
+  const setScreen = useCallback((s2: ScreenMode) => {
+    if (s2 === 'MENU') navigate('/');
+  }, []);
   const [error, setError] = useState<string | null>(null);
 
   const [board, setBoard] = useState<StationMeta | null>(null);
@@ -81,6 +111,13 @@ export function GameApp({ onOpenAdmin, introDone = true }: GameAppProps) {
   const [activeLaunchScenario, setActiveLaunchScenario] = useState<ScenarioItem | null>(null);
 
   const [activeSessionId, setActiveSessionId] = useState('');
+  const activeSessionIdRef = useRef('');
+  activeSessionIdRef.current = activeSessionId;
+  const [resumeSnapshot, setResumeSnapshot] = useState<EngineSnapshot | null>(null);
+  const [resumeCamera, setResumeCamera] = useState<string | null>(null);
+  const [recovering, setRecovering] = useState(false);
+  const [savedSession, setSavedSession] = useState<PersistedSession | null>(() => loadSession());
+  useEffect(() => { setSavedSession(loadSession()); }, [path]);
   const [lastResult, setLastResult] = useState<GameResultRecord | null>(null);
   const [lastPaxSummary, setLastPaxSummary] = useState<PassengerHudSnapshot | null>(null);
   const [launching, setLaunching] = useState(false);
@@ -199,6 +236,26 @@ export function GameApp({ onOpenAdmin, introDone = true }: GameAppProps) {
     return null;
   }, [board, dest, selectedTrain, journeyLoading, journey, simulatorScenario]);
 
+  function persistNewSession(sessionId: string, j: IndiaJourney, scenarioId: string, missionId: string | null) {
+    saveSession({
+      version: 1,
+      sessionId,
+      userId: 'pilot-browser',
+      mode: missionId ? 'CAREER' : 'FREE',
+      missionId,
+      trainNumber: j.train.trainNumber,
+      trainName: j.train.officialName,
+      boardCode: j.boardingStation.stationCode,
+      destCode: j.destinationStation.stationCode,
+      scenarioId,
+      status: 'ACTIVE',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      snapshot: null,
+      cameraMode: null,
+    });
+  }
+
   async function launchFreeSimulator() {
     if (simulatorValidationError || !journey || !simulatorScenario) {
       setError(simulatorValidationError ?? 'Journey setup incomplete.');
@@ -213,6 +270,7 @@ export function GameApp({ onOpenAdmin, introDone = true }: GameAppProps) {
         setError(gate.reason);
         return;
       }
+      clearSession(); // never keep two active journeys
       const session = await adminApi.createGameSession({
         userId: 'pilot-browser',
         trainNumber: journey.train.trainNumber,
@@ -223,8 +281,10 @@ export function GameApp({ onOpenAdmin, introDone = true }: GameAppProps) {
       setActiveLaunchJourney(journey);
       setActiveLaunchScenario(simulatorScenario);
       setActiveSessionId(session.sessionId);
-      setModal('NONE');
-      setScreen('PLAYING');
+      setResumeSnapshot(null);
+      setResumeCamera(null);
+      persistNewSession(session.sessionId, journey, simulatorScenario.scenarioId, null);
+      navigate(playPath(session.sessionId));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -260,8 +320,10 @@ export function GameApp({ onOpenAdmin, introDone = true }: GameAppProps) {
       setActiveLaunchJourney(mJourney);
       setActiveLaunchScenario(mScenario);
       setActiveSessionId(session.sessionId);
-      setModal('NONE');
-      setScreen('PLAYING');
+      setResumeSnapshot(null);
+      setResumeCamera(null);
+      persistNewSession(session.sessionId, mJourney, mScenario.scenarioId, mission.missionId);
+      navigate(playPath(session.sessionId));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -269,21 +331,102 @@ export function GameApp({ onOpenAdmin, introDone = true }: GameAppProps) {
     }
   }
 
-  async function handleOpenSimulatorModal() {
+  function handleOpenSimulatorModal() {
+    setError(null);
+    navigate('/game');
+  }
+
+  // Premium / access validation for the journey-planner route (works for direct URL access too)
+  useEffect(() => {
+    if (route.kind !== 'game' || route.view !== 'planner') return;
+    let live = true;
+    adminApi
+      .validateSimulatorAccess('pilot-browser')
+      .then((gate) => {
+        if (live && !gate.allowed) {
+          setError(gate.reason);
+          navigate('/game/premium', { replace: true });
+        }
+      })
+      .catch(() => { /* offline: allow planner */ });
+    return () => { live = false; };
+  }, [route]);
+
+  // /game/history: show the home screen scrolled to the Pilot Log
+  useEffect(() => {
+    if (route.kind === 'game' && route.view === 'history') {
+      setActivityTab('JOURNEYS');
+      const t = window.setTimeout(() => document.getElementById('pilot-log')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
+      return () => window.clearTimeout(t);
+    }
+  }, [route]);
+
+  const finishAndLeave = useCallback((sessionId: string) => {
+    clearSession(sessionId);
+    setSavedSession(null);
+  }, []);
+
+  const onSnapshot = useCallback((snap: EngineSnapshot, cam: string) => {
+    if (activeSessionIdRef.current) updateSnapshot(activeSessionIdRef.current, snap, cam);
+  }, []);
+  const onExitToMenu = useCallback(() => {
+    finishAndLeave(activeSessionIdRef.current);
+    navigate('/');
+    void loadHistory();
+    void loadCareer();
+  }, [finishAndLeave, loadHistory, loadCareer]);
+  const onJourneyCompleted = useCallback((res: GameResultRecord, paxSummary?: PassengerHudSnapshot) => {
+    const sid = activeSessionIdRef.current;
+    setLastResult(res);
+    setLastPaxSummary(paxSummary ?? null);
+    saveLastResult({ sessionId: sid, result: res, passengers: paxSummary ?? null, missionId: null });
+    finishAndLeave(sid);
+    navigate(resultsPath(sid), { replace: true });
+    void loadHistory();
+    void loadCareer();
+  }, [finishAndLeave, loadHistory, loadCareer]);
+
+  async function resumeSaved(saved: PersistedSession) {
+    setRecovering(true);
     setError(null);
     try {
-      const gate = await adminApi.validateSimulatorAccess('pilot-browser');
-      if (!gate.allowed) {
-        setModal('REWARDS');
-        setError(gate.reason);
-        return;
+      const j = await adminApi.getIndiaJourney(saved.trainNumber, saved.boardCode, saved.destCode);
+      const preset = SCENARIO_PRESETS.find((x) => x.scenarioId === saved.scenarioId) ?? SCENARIO_PRESETS[0];
+      let mission: CareerMissionRecord | null = null;
+      if (saved.missionId) {
+        try {
+          mission = (await adminApi.getCareerProfile('pilot-browser')).missions.find((m) => m.missionId === saved.missionId) ?? null;
+        } catch { /* mission title is cosmetic */ }
       }
-      setModal('SIMULATOR');
-    } catch (err) {
-      setError((err as Error).message);
-      setModal('SIMULATOR');
+      setActiveMission(mission);
+      setActiveLaunchJourney(j);
+      setActiveLaunchScenario({ ...preset, trainNumber: j.train.trainNumber, routeId: j.routeId, startTime: j.startTimeHhMm });
+      setActiveSessionId(saved.sessionId);
+      setResumeSnapshot(saved.snapshot);
+      setResumeCamera(saved.cameraMode);
+      navigate(playPath(saved.sessionId), { replace: true });
+    } catch (e) {
+      setError(`Could not restore journey: ${(e as Error).message}`);
+      navigate('/', { replace: true });
+    } finally {
+      setRecovering(false);
     }
   }
+
+  // Warn before leaving an active journey with browser Back (progress stays recoverable)
+  useEffect(() => {
+    if (route.kind !== 'play' || activeSessionId !== route.sessionId) return;
+    const here = window.location.pathname;
+    const onPop = () => {
+      if (parseRoute(window.location.pathname).kind === 'play') return;
+      if (!window.confirm('Leave the journey? Your progress is saved and can be resumed from the main menu.')) {
+        window.history.pushState({ rv: true }, '', here);
+        window.dispatchEvent(new Event('rv:navigate'));
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [route, activeSessionId]);
 
   async function handleRedeemPoints(points: number) {
     setBusyAction(true);
@@ -324,6 +467,37 @@ export function GameApp({ onOpenAdmin, introDone = true }: GameAppProps) {
     }
   }
 
+  if (route.kind === 'notfound') {
+    return <NotFoundScreen path={route.path} onHome={() => navigate('/')} onPlanner={() => navigate('/game')} />;
+  }
+
+  if (route.kind === 'play' && !(activeSessionId === route.sessionId && activeLaunchJourney && activeLaunchScenario)) {
+    if (recovering) return <RecoveryLoading />;
+    if (savedSession && savedSession.sessionId === route.sessionId) {
+      return (
+        <JourneyInterrupted
+          session={savedSession}
+          asOverlay={false}
+          onResume={() => void resumeSaved(savedSession)}
+          onStartNew={() => { clearSession(); setSavedSession(null); navigate('/game', { replace: true }); }}
+          onMenu={() => { dismissRecovery(savedSession.sessionId); navigate('/', { replace: true }); }}
+        />
+      );
+    }
+    if (loadLastResult(route.sessionId)) {
+      queueMicrotask(() => navigate(resultsPath(route.sessionId), { replace: true })); // finished journey -> show its results
+      return <RecoveryLoading title="Loading journey results" />;
+    }
+    return <SessionEnded onMenu={() => navigate('/', { replace: true })} onPlanner={() => navigate('/game', { replace: true })} />;
+  }
+
+  const storedResult = route.kind === 'results' && !lastResult ? loadLastResult(route.sessionId) : null;
+  const effLastResult = lastResult ?? storedResult?.result ?? null;
+  const effPax = lastResult ? lastPaxSummary : storedResult?.passengers ?? null;
+  if (route.kind === 'results' && !effLastResult) {
+    return <NotFoundScreen path={path} message="No results found for this session." onHome={() => navigate('/', { replace: true })} onPlanner={() => navigate('/game', { replace: true })} />;
+  }
+
   if (screen === 'PLAYING' && activeLaunchJourney && activeLaunchScenario) {
     return (
       <GameCanvas
@@ -343,18 +517,11 @@ export function GameApp({ onOpenAdmin, introDone = true }: GameAppProps) {
           emergencyBrake: false,
           muted,
         }}
-        onExitToMenu={() => {
-          setScreen('MENU');
-          void loadHistory();
-          void loadCareer();
-        }}
-        onJourneyCompleted={(res, paxSummary) => {
-          setLastResult(res);
-          setLastPaxSummary(paxSummary ?? null);
-          setScreen('RESULTS');
-          void loadHistory();
-          void loadCareer();
-        }}
+        initialSnapshot={resumeSnapshot}
+        initialCamera={(resumeCamera as import('./simulation').CameraMode | null) ?? null}
+        onSnapshot={onSnapshot}
+        onExitToMenu={onExitToMenu}
+        onJourneyCompleted={onJourneyCompleted}
       />
     );
   }
@@ -371,7 +538,7 @@ export function GameApp({ onOpenAdmin, introDone = true }: GameAppProps) {
     return Number.isNaN(d.getTime()) ? raw : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   })();
 
-  if (screen === 'RESULTS' && lastResult) {
+  if (screen === 'RESULTS' && effLastResult) {
     const jInfo = activeLaunchJourney;
     return (
       <div className="mm-root">
@@ -386,7 +553,7 @@ export function GameApp({ onOpenAdmin, introDone = true }: GameAppProps) {
                 </span>
                 <div>
                   <h2 style={{ margin: 0 }}>
-                    {activeMission ? `${activeMission.title} Complete` : `Journey Complete — ${jInfo ? `${jInfo.train.trainNumber} ${jInfo.train.officialName}` : `Train ${lastResult.trainNumber}`}`}
+                    {activeMission ? `${activeMission.title} Complete` : `Journey Complete — ${jInfo ? `${jInfo.train.trainNumber} ${jInfo.train.officialName}` : `Train ${effLastResult.trainNumber}`}`}
                   </h2>
                   <small style={{ color: '#cbd5e1' }}>
                     {jInfo
@@ -406,39 +573,39 @@ export function GameApp({ onOpenAdmin, introDone = true }: GameAppProps) {
             <div className="lb-stat-grid">
               <div className="lb-stat-box">
                 <small>Final Score</small>
-                <strong>{lastResult.score}</strong>
+                <strong>{effLastResult.score}</strong>
               </div>
               <div className="lb-stat-box">
                 <small>On-Time Stops</small>
-                <strong>{lastResult.onTimeStops} / {lastResult.totalStops}</strong>
+                <strong>{effLastResult.onTimeStops} / {effLastResult.totalStops}</strong>
               </div>
               <div className="lb-stat-box">
                 <small>Overspeeds</small>
-                <strong>{lastResult.overspeedViolations}</strong>
+                <strong>{effLastResult.overspeedViolations}</strong>
               </div>
               <div className="lb-stat-box">
                 <small>SPADs</small>
-                <strong>{lastResult.signalViolations}</strong>
+                <strong>{effLastResult.signalViolations}</strong>
               </div>
             </div>
 
-            {lastPaxSummary && (
+            {effPax && (
               <div className="lb-stat-grid">
                 <div className="lb-stat-box">
                   <small>Pax Boarded</small>
-                  <strong>{lastPaxSummary.totalBoarded}</strong>
+                  <strong>{effPax.totalBoarded}</strong>
                 </div>
                 <div className="lb-stat-box">
                   <small>Pax Alighted</small>
-                  <strong>{lastPaxSummary.totalAlighted}</strong>
+                  <strong>{effPax.totalAlighted}</strong>
                 </div>
                 <div className="lb-stat-box">
                   <small>Door Violations</small>
-                  <strong>{lastPaxSummary.metrics.doorViolations}</strong>
+                  <strong>{effPax.metrics.doorViolations}</strong>
                 </div>
                 <div className="lb-stat-box">
                   <small>Early Departures</small>
-                  <strong>{lastPaxSummary.metrics.earlyDepartures}</strong>
+                  <strong>{effPax.metrics.earlyDepartures}</strong>
                 </div>
               </div>
             )}
@@ -742,7 +909,7 @@ export function GameApp({ onOpenAdmin, introDone = true }: GameAppProps) {
           </div>
 
           {/* Recent Completed Journeys & Achievements */}
-          <div className="mm-glass-card">
+          <div className="mm-glass-card" id="pilot-log">
             <div className="mm-card-head">
               <h4><Icon name="award" size={16} /> Pilot Log</h4>
               <div className="mm-sub-tabs">
@@ -806,39 +973,15 @@ export function GameApp({ onOpenAdmin, introDone = true }: GameAppProps) {
 
       {/* MODAL A: CAREER MISSIONS LIST */}
       {modal === 'CAREER' && (
-        <div className="mm-overlay" role="dialog" aria-label="Career Mode Missions">
-          <div className="mm-modal">
-            <div className="mm-modal-head">
-              <h3><Icon name="flag" size={18} /> Career Mode · Delhi → Amritsar Missions</h3>
-              <button type="button" className="mm-ico-btn" onClick={() => setModal('NONE')} aria-label="Close"><Icon name="close" size={17} /></button>
-            </div>
-            <div className="mm-mission-list">
-              {(career?.missions ?? []).map((m) => (
-                <div key={m.missionId} className={`mm-mission-item ${m.completed ? 'completed' : m.unlocked ? 'unlocked' : 'locked'}`}>
-                  <div>
-                    <strong>{m.title}</strong>
-                    <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '2px' }}>
-                      {m.trainNumber} {m.trainName} · {m.fromName} ({m.fromCode}) → {m.toName} ({m.toCode}) · {m.distanceKm} km
-                    </div>
-                    <div style={{ fontSize: '11px', color: '#93c5fd', marginTop: '2px' }}>
-                      Reward: +{m.rewardPoints} pts · {m.scenarioId === 'SCN_IN_RAIN' ? 'Monsoon Rain' : 'Morning Clear'}
-                      {m.completed && ` · Best Score: ${m.bestScore} (Replay gives +${Math.round(m.rewardPoints * 0.4)} pts)`}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="mm-cta-btn"
-                    disabled={!m.unlocked || launching}
-                    onClick={() => void launchCareerMission(m)}
-                  >
-                    <Icon name={!m.unlocked ? 'lock' : 'play'} size={15} />
-                    <span>{!m.unlocked ? 'Locked' : m.completed ? 'Replay' : 'Play'}</span>
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        <CareerDashboard
+          career={career}
+          launching={launching}
+          error={error}
+          onPlay={(m) => void launchCareerMission(m)}
+          onHome={() => navigate('/')}
+          onSettings={() => navigate('/game/settings')}
+          onRewards={() => navigate('/game/premium')}
+        />
       )}
 
       {/* MODAL B: FULL SIMULATOR (ALL EXISTING TRAIN SEARCH, ROUTES, SCENARIOS & PLAYpreserved cleanly) */}
@@ -1087,7 +1230,7 @@ export function GameApp({ onOpenAdmin, introDone = true }: GameAppProps) {
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <button type="button" className="mm-sec-btn" onClick={() => { setModal('NONE'); onOpenAdmin(); }}>
+              <button type="button" className="mm-sec-btn" onClick={() => onOpenAdmin()}>
                 Open Admin &amp; Verification Panel
               </button>
               <button type="button" className="mm-sec-btn" onClick={() => { void loadHistory(); void loadCareer(); setModal('NONE'); }}>
@@ -1096,6 +1239,18 @@ export function GameApp({ onOpenAdmin, introDone = true }: GameAppProps) {
             </div>
           </div>
         </div>
+      )}
+
+      {route.kind === 'home' && savedSession && !recoveryDismissed(savedSession.sessionId) && (
+        recovering ? <RecoveryLoading /> : (
+          <JourneyInterrupted
+            session={savedSession}
+            asOverlay
+            onResume={() => void resumeSaved(savedSession)}
+            onStartNew={() => { clearSession(); setSavedSession(null); navigate('/game'); }}
+            onMenu={() => { dismissRecovery(savedSession.sessionId); setSavedSession({ ...savedSession }); }}
+          />
+        )
       )}
 
       <div className="mm-dev-credit">Developed by AK</div>

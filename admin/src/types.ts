@@ -177,6 +177,15 @@ export interface CareerMissionRecord {
   completed: boolean;
   bestScore: number;
   completionsCount: number;
+  // 50-mission campaign metadata (optional for older payloads)
+  phase?: number;
+  difficulty?: 'Easy' | 'Medium' | 'Hard' | 'Expert';
+  description?: string;
+  objectives?: string[];
+  imageKey?: 'loco' | 'station' | 'vande';
+  failed?: boolean;
+  attempts?: number;
+  unlockRequirement?: string;
 }
 
 export interface RewardLedgerEntry {

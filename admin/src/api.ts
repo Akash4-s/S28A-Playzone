@@ -135,6 +135,7 @@ export const adminApi = {
       totalStops: number;
       overspeedViolations: number;
       signalViolations: number;
+      journeyFinished?: boolean;
     },
   ) =>
     withFallback(

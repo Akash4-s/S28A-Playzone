@@ -1,25 +1,15 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
+import { CAREER_MISSION_CATALOG, type CareerMissionDef } from './careerCatalog';
 
-export interface CareerMissionRecord {
-  missionId: string;
-  order: number;
-  title: string;
-  subtitle: string;
-  trainNumber: string;
-  trainName: string;
-  fromCode: string;
-  fromName: string;
-  toCode: string;
-  toName: string;
-  distanceKm: number;
-  scenarioId: 'SCN_IN_CLEAR' | 'SCN_IN_RAIN';
-  rewardPoints: number;
-  minScore: number;
+export interface CareerMissionRecord extends CareerMissionDef {
   unlocked: boolean;
   completed: boolean;
   bestScore: number;
   completionsCount: number;
+  failed: boolean;
+  attempts: number;
+  unlockRequirement: string;
 }
 
 export interface RewardLedgerEntry {
@@ -78,6 +68,8 @@ interface InternalUserCareer {
   completedMissionIds: Set<string>;
   bestScores: Record<string, number>;
   completionsCount: Record<string, number>;
+  failedMissionIds: Set<string>;
+  attempts: Record<string, number>;
   unlockedAchievements: Set<string>;
   pointsHistory: RewardLedgerEntry[];
   subStatus: 'TRIAL_ACCESS' | 'PREMIUM_ACTIVE' | 'FREE';
@@ -86,112 +78,13 @@ interface InternalUserCareer {
   activatedAt: string | null;
 }
 
-const MISSION_CATALOG: Array<
-  Omit<CareerMissionRecord, 'unlocked' | 'completed' | 'bestScore' | 'completionsCount'>
-> = [
-  {
-    missionId: 'MIS_01_NDLS_PNP',
-    order: 1,
-    title: 'Mission 1 · Delhi Corridor Express',
-    subtitle: 'New Delhi → Panipat Jn',
-    trainNumber: '12497',
-    trainName: 'Shan-e-Punjab Express',
-    fromCode: 'NDLS',
-    fromName: 'New Delhi',
-    toCode: 'PNP',
-    toName: 'Panipat Jn',
-    distanceKm: 86.8,
-    scenarioId: 'SCN_IN_CLEAR',
-    rewardPoints: 100,
-    minScore: 80,
-  },
-  {
-    missionId: 'MIS_02_PNP_KUN',
-    order: 2,
-    title: 'Mission 2 · Haryana Plains Sprinter',
-    subtitle: 'Panipat Jn → Karnal',
-    trainNumber: '12497',
-    trainName: 'Shan-e-Punjab Express',
-    fromCode: 'PNP',
-    fromName: 'Panipat Jn',
-    toCode: 'KUN',
-    toName: 'Karnal',
-    distanceKm: 33.2,
-    scenarioId: 'SCN_IN_CLEAR',
-    rewardPoints: 120,
-    minScore: 90,
-  },
-  {
-    missionId: 'MIS_03_KUN_KKDE',
-    order: 3,
-    title: 'Mission 3 · Junction Approach Control',
-    subtitle: 'Karnal → Kurukshetra Jn',
-    trainNumber: '12497',
-    trainName: 'Shan-e-Punjab Express',
-    fromCode: 'KUN',
-    fromName: 'Karnal',
-    toCode: 'KKDE',
-    toName: 'Kurukshetra Jn',
-    distanceKm: 32.0,
-    scenarioId: 'SCN_IN_CLEAR',
-    rewardPoints: 140,
-    minScore: 100,
-  },
-  {
-    missionId: 'MIS_04_KKDE_UMB',
-    order: 4,
-    title: 'Mission 4 · Monsoon Amber Holds',
-    subtitle: 'Kurukshetra Jn → Ambala Cantt',
-    trainNumber: '12497',
-    trainName: 'Shan-e-Punjab Express',
-    fromCode: 'KKDE',
-    fromName: 'Kurukshetra Jn',
-    toCode: 'UMB',
-    toName: 'Ambala Cantt',
-    distanceKm: 40.6,
-    scenarioId: 'SCN_IN_RAIN',
-    rewardPoints: 160,
-    minScore: 100,
-  },
-  {
-    missionId: 'MIS_05_UMB_LDH',
-    order: 5,
-    title: 'Mission 5 · Punjab Industrial Rain Run',
-    subtitle: 'Ambala Cantt → Ludhiana Jn',
-    trainNumber: '12497',
-    trainName: 'Shan-e-Punjab Express',
-    fromCode: 'UMB',
-    fromName: 'Ambala Cantt',
-    toCode: 'LDH',
-    toName: 'Ludhiana Jn',
-    distanceKm: 110.7,
-    scenarioId: 'SCN_IN_RAIN',
-    rewardPoints: 200,
-    minScore: 110,
-  },
-  {
-    missionId: 'MIS_06_LDH_ASR',
-    order: 6,
-    title: 'Mission 6 · Swarna Shatabdi Finale',
-    subtitle: 'Ludhiana Jn → Amritsar Jn',
-    trainNumber: '12029',
-    trainName: 'New Delhi-Amritsar Swarna Shatabdi Express',
-    fromCode: 'LDH',
-    fromName: 'Ludhiana Jn',
-    toCode: 'ASR',
-    toName: 'Amritsar Jn',
-    distanceKm: 144.7,
-    scenarioId: 'SCN_IN_CLEAR',
-    rewardPoints: 250,
-    minScore: 120,
-  },
-];
+const MISSION_CATALOG: CareerMissionDef[] = CAREER_MISSION_CATALOG;
 
 const ACHIEVEMENTS_CATALOG: Array<Omit<AchievementRecord, 'unlocked'>> = [
   { id: 'FIRST_RUN', title: 'Pioneer ALP', description: 'Complete your first Career Mode corridor mission', rewardPoints: 50 },
   { id: 'ZERO_SPAD', title: 'Signal Master', description: 'Complete any run with zero SPADs & zero overspeeds', rewardPoints: 75 },
   { id: 'MONSOON_PILOT', title: 'Monsoon Navigator', description: 'Clear Kurukshetra → Ambala during Monsoon & Block Holds', rewardPoints: 100 },
-  { id: 'GOLDEN_CORRIDOR', title: 'Amritsar Shatabdi Captain', description: 'Complete all 6 Delhi → Amritsar Career missions', rewardPoints: 200 },
+  { id: 'GOLDEN_CORRIDOR', title: 'Amritsar Shatabdi Captain', description: 'Complete all 10 Phase 1 Delhi → Amritsar missions', rewardPoints: 200 },
 ];
 
 const BASE_PRICE_INR = 499;
@@ -213,6 +106,8 @@ export class CareerService {
         completedMissionIds: new Set<string>(),
         bestScores: {},
         completionsCount: {},
+        failedMissionIds: new Set<string>(),
+        attempts: {},
         unlockedAchievements: new Set<string>(),
         pointsHistory: [
           {
@@ -243,6 +138,9 @@ export class CareerService {
         completed: u.completedMissionIds.has(m.missionId),
         bestScore: u.bestScores[m.missionId] ?? 0,
         completionsCount: u.completionsCount[m.missionId] ?? 0,
+        failed: !u.completedMissionIds.has(m.missionId) && u.failedMissionIds.has(m.missionId),
+        attempts: u.attempts[m.missionId] ?? 0,
+        unlockRequirement: unlocked ? '' : `Complete Mission ${m.order - 1} first`,
       };
     });
   }
@@ -386,6 +284,7 @@ export class CareerService {
       signalViolations: number;
       onTimeStops: number;
       totalStops: number;
+      journeyFinished?: boolean;
     },
   ): CareerProfileResponse {
     const u = this.ensureUser(userId);
@@ -407,7 +306,13 @@ export class CareerService {
 
     if (payload.missionId) {
       const m = MISSION_CATALOG.find((x) => x.missionId === payload.missionId);
-      if (m && payload.score >= m.minScore) {
+      const reachedEnd = payload.journeyFinished !== false; // ending early never completes a mission
+      if (m) u.attempts[m.missionId] = (u.attempts[m.missionId] ?? 0) + 1;
+      if (m && !(reachedEnd && payload.score >= m.minScore) && !u.completedMissionIds.has(m.missionId)) {
+        u.failedMissionIds.add(m.missionId);
+      }
+      if (m && reachedEnd && payload.score >= m.minScore) {
+        u.failedMissionIds.delete(m.missionId);
         const firstTime = !u.completedMissionIds.has(m.missionId);
         u.completedMissionIds.add(m.missionId);
         u.bestScores[m.missionId] = Math.max(u.bestScores[m.missionId] ?? 0, payload.score);
@@ -432,7 +337,7 @@ export class CareerService {
       u.unlockedAchievements.add('ZERO_SPAD');
       award('ACHIEVEMENT', 'Achievement: Signal Master', 75, 100);
     }
-    if (u.completedMissionIds.size >= MISSION_CATALOG.length && !u.unlockedAchievements.has('GOLDEN_CORRIDOR')) {
+    if (MISSION_CATALOG.filter((x) => x.phase === 1).every((x) => u.completedMissionIds.has(x.missionId)) && !u.unlockedAchievements.has('GOLDEN_CORRIDOR')) {
       u.unlockedAchievements.add('GOLDEN_CORRIDOR');
       award('ACHIEVEMENT', 'Achievement: Amritsar Shatabdi Captain', 200, 300);
     }

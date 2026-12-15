@@ -1087,6 +1087,7 @@ export function SimulatorHud(p: SimulatorHudProps) {
                   <LeverControl
                     kind="thr"
                     label="Throttle"
+                    compact
                     pct={thr}
                     disabled={hud.emergencyBrake}
                     title={`Throttle ${thr}% (W / S, drag lever, or hold ^/v)`}
@@ -1121,6 +1122,7 @@ export function SimulatorHud(p: SimulatorHudProps) {
                   <LeverControl
                     kind="brk"
                     label="Brake"
+                    compact
                     pct={brk}
                     title={`Service Brake ${brk}% (X, drag lever, or hold ^/v)`}
                     ariaLabel="Service brake"

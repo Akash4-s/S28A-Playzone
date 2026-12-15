@@ -19,6 +19,7 @@ export interface CompleteSessionDto {
   totalStops: number;
   overspeedViolations: number;
   signalViolations: number;
+  journeyFinished?: boolean;
 }
 
 @Injectable()
@@ -114,6 +115,10 @@ export class SessionsService {
     if (!session) {
       throw new NotFoundException(`Game session ${sessionId} not found`);
     }
+    const existing = this.store.gameResults.find((r) => r.sessionId === sessionId);
+    if (session.status === 'COMPLETED' && existing) {
+      return existing; // idempotent: a repeated completion can never double-award rewards
+    }
     session.status = 'COMPLETED';
 
     const result: GameResultRecord = {
@@ -137,6 +142,7 @@ export class SessionsService {
       signalViolations: result.signalViolations,
       onTimeStops: result.onTimeStops,
       totalStops: result.totalStops,
+      journeyFinished: dto.journeyFinished,
     });
     return result;
   }

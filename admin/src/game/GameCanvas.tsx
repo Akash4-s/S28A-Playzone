@@ -31,6 +31,7 @@ import {
   TrainSimulatorEngine,
   type CameraMode,
   type DriveMode,
+  type EngineSnapshot,
   type ReverserMode,
   type SignallingRegime,
   type SimulationState,
@@ -64,6 +65,11 @@ interface GameCanvasProps {
   stations?: Record<string, StationMeta>;
   quality: 'HIGH' | 'MEDIUM' | 'LOW';
   initialControls?: InitialCabControls;
+  /** Recovery: restore this progress (train is held stationary & safe) and open paused. */
+  initialSnapshot?: EngineSnapshot | null;
+  initialCamera?: CameraMode | null;
+  /** Called ~every 2 s and on page hide with a serialisable snapshot for refresh recovery. */
+  onSnapshot?: (snap: EngineSnapshot, cameraMode: CameraMode) => void;
   onExitToMenu: () => void;
   onJourneyCompleted: (result: GameResultRecord, passengerSummary?: PassengerHudSnapshot) => void;
 }
@@ -114,9 +120,16 @@ export function GameCanvas({
   stations,
   quality,
   initialControls,
+  initialSnapshot,
+  initialCamera,
+  onSnapshot,
   onExitToMenu,
   onJourneyCompleted,
 }: GameCanvasProps) {
+  const onSnapshotRef = useRef(onSnapshot);
+  onSnapshotRef.current = onSnapshot;
+  const initialSnapshotRef = useRef(initialSnapshot ?? null);
+  const initialCameraRef = useRef(initialCamera ?? null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const mountRef = useRef<HTMLDivElement | null>(null);
   const fullscreen = useFullscreen(viewportRef);
@@ -204,6 +217,16 @@ export function GameCanvas({
       if (!engine.state.emergencyBrake && initialControls.throttle > 0) {
         engine.setThrottle(initialControls.throttle);
       }
+    }
+    if (initialSnapshotRef.current) {
+      engine.restoreSnapshot(initialSnapshotRef.current);
+      const cam = initialCameraRef.current;
+      if (cam && cam !== 'WALK') {
+        cameraModeRef.current = cam;
+        setCameraMode(cam);
+      }
+      pausedRef.current = true;
+      setPaused(true);
     }
     engineRef.current = engine;
     const audio = new TrainAudioEngine();
@@ -646,51 +669,38 @@ export function GameCanvas({
     const stationGroup = station.group;
     scene.add(stationGroup);
 
-    // Next Signal Mast (Indian Railways 4-aspect MACLS colour-light signal + Junction Route Feather)
-    const signalGroup = new THREE.Group();
-    const sigPole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 6.0, 8), mastMat);
-    sigPole.position.set(2.2, 3.0, 0);
-    const sigBase = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.5), new THREE.MeshStandardMaterial({ color: 0x334155 }));
-    sigBase.position.set(2.2, 0.2, 0);
-    const sigHead = new THREE.Mesh(
-      new THREE.BoxGeometry(0.68, 2.35, 0.45),
-      new THREE.MeshStandardMaterial({ color: 0x0b0f17, roughness: 0.7 }),
-    );
-    sigHead.position.set(2.2, 5.25, 0);
-    const sigBackplate = new THREE.Mesh(
-      new THREE.BoxGeometry(0.98, 2.6, 0.08),
-      new THREE.MeshStandardMaterial({ color: 0x111827 }),
-    );
-    sigBackplate.position.set(2.2, 5.25, -0.2);
-    const sigLampYellowTop = new THREE.Mesh(
-      new THREE.SphereGeometry(0.17, 12, 12),
-      new THREE.MeshBasicMaterial({ color: 0x0f172a }),
-    );
-    sigLampYellowTop.position.set(2.2, 6.05, 0.24);
-    const sigLampGreen = new THREE.Mesh(
-      new THREE.SphereGeometry(0.17, 12, 12),
-      new THREE.MeshBasicMaterial({ color: 0x22c55e }),
-    );
-    sigLampGreen.position.set(2.2, 5.52, 0.24);
-    const sigLampYellow = new THREE.Mesh(
-      new THREE.SphereGeometry(0.17, 12, 12),
-      new THREE.MeshBasicMaterial({ color: 0x0f172a }),
-    );
-    sigLampYellow.position.set(2.2, 4.98, 0.24);
-    const sigLampRed = new THREE.Mesh(
-      new THREE.SphereGeometry(0.17, 12, 12),
-      new THREE.MeshBasicMaterial({ color: 0x0f172a }),
-    );
-    sigLampRed.position.set(2.2, 4.44, 0.24);
-    const sigRouteFeather = new THREE.Mesh(
-      new THREE.BoxGeometry(0.14, 0.72, 0.08),
-      new THREE.MeshBasicMaterial({ color: 0xf8fafc }),
-    );
-    sigRouteFeather.position.set(2.58, 6.62, 0.22);
-    sigRouteFeather.rotation.z = -0.65;
-    sigRouteFeather.visible = false;
-    signalGroup.add(sigPole, sigBase, sigHead, sigBackplate, sigLampYellowTop, sigLampGreen, sigLampYellow, sigLampRed, sigRouteFeather);
-    scene.add(signalGroup);
+    // Fixed trackside signal masts (Indian Railways 4-aspect MACLS). A pool of masts is re-assigned to the nearest
+    // real signals each frame; every mast is placed from the signal's FIXED route coordinate, never from the train.
+    const sigBaseMat = new THREE.MeshStandardMaterial({ color: 0x334155 });
+    const sigHeadMat = new THREE.MeshStandardMaterial({ color: 0x0b0f17, roughness: 0.7 });
+    const sigPlateMat = new THREE.MeshStandardMaterial({ color: 0x111827 });
+    const sigLampGeo = new THREE.SphereGeometry(0.17, 12, 12);
+    const makeSignalMast = () => {
+      const g = new THREE.Group();
+      const lamp = (y: number) => {
+        const m = new THREE.Mesh(sigLampGeo, new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+        m.position.set(0, y, 0.24);
+        return m;
+      };
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 6.0, 8), mastMat);
+      pole.position.set(0, 3.0, 0);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.5), sigBaseMat);
+      base.position.set(0, 0.2, 0);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.68, 2.35, 0.45), sigHeadMat);
+      head.position.set(0, 5.25, 0);
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.98, 2.6, 0.08), sigPlateMat);
+      plate.position.set(0, 5.25, -0.2);
+      const yTop = lamp(6.05), green = lamp(5.52), yellow = lamp(4.98), red = lamp(4.44);
+      const feather = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.72, 0.08), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+      feather.position.set(0.38, 6.62, 0.22);
+      feather.rotation.z = -0.65;
+      feather.visible = false;
+      g.add(pole, base, head, plate, yTop, green, yellow, red, feather);
+      g.visible = false;
+      scene.add(g);
+      return { g, yTop, green, yellow, red, feather };
+    };
+    const signalMasts = Array.from({ length: 12 }, makeSignalMast);
 
     // AI Train visual meshes (real WAP-4 / WDP-4D / WAP-7 + coaches)
     const aiUpgradeSlots: Array<{ locoWrap: THREE.Group; coachWraps: THREE.Group[]; variant: number }> = [];
@@ -1252,6 +1262,7 @@ export function GameCanvas({
     let accumulator = 0;
     let hudTimer = 0;
     let checkpointTimer = 0;
+    let snapshotTimer = 0;
     let lastSignStation = '';
     let lastWarnLevel = 0;
     let wasAccident = false;
@@ -1570,17 +1581,33 @@ export function GameCanvas({
         sl.position.z = z;
       }
 
-      // Signal mast relative position, track alignment & 4-aspect MACLS lenses (supports flashing & route feather)
-      const revFace = engine.state.reverser === -1;
-      signalGroup.position.set(curTrainX, 0, revFace ? engine.state.nextSignalDistanceMeters : -engine.state.nextSignalDistanceMeters);
-      signalGroup.rotation.y = revFace ? Math.PI : 0;
-      const lamps = engine.state.signalInspection.activeSignal.lamps;
-      const flashPulse = !lamps.flashing || Math.floor(now / 360) % 2 === 0;
-      (sigLampYellowTop.material as THREE.MeshBasicMaterial).color.setHex(lamps.yellowTop ? 0xfacc15 : 0x0f172a);
-      (sigLampGreen.material as THREE.MeshBasicMaterial).color.setHex(lamps.green ? 0x22c55e : 0x0f172a);
-      (sigLampYellow.material as THREE.MeshBasicMaterial).color.setHex(lamps.yellow && flashPulse ? 0xfacc15 : 0x0f172a);
-      (sigLampRed.material as THREE.MeshBasicMaterial).color.setHex(lamps.red ? 0xef4444 : 0x0f172a);
-      sigRouteFeather.visible = lamps.routeFeather;
+      // Fixed signal masts: world z = (visual position of the signal) - (visual position of the train)
+      {
+        const travelDir: 1 | -1 = engine.state.reverser === -1 ? -1 : 1;
+        const vTrain = engine.routeToVisual(engine.state.distanceMeters);
+        const flashPulse = Math.floor(now / 360) % 2 === 0;
+        const near: Array<{ sig: (typeof engine.trackSignals)[number]; dz: number }> = [];
+        for (const sig of engine.trackSignals) {
+          if (sig.direction !== travelDir) continue;
+          const dz = (engine.routeToVisual(sig.distanceMeters) - vTrain) * travelDir;
+          if (dz > -120 && dz < 1500) near.push({ sig, dz });
+        }
+        near.sort((a, b) => a.dz - b.dz);
+        signalMasts.forEach((m, i) => {
+          const e = near[i];
+          if (!e) { m.g.visible = false; return; }
+          const lamps = e.sig.lamps;
+          const dn = e.sig.trackId === 'DN';
+          m.g.visible = true;
+          m.g.position.set(dn ? 4.3 : 2.2, 0, -e.dz);
+          m.g.rotation.y = dn || travelDir === -1 ? Math.PI : 0;
+          (m.yTop.material as THREE.MeshBasicMaterial).color.setHex(lamps.yellowTop ? 0xfacc15 : 0x0f172a);
+          (m.green.material as THREE.MeshBasicMaterial).color.setHex(lamps.green ? 0x22c55e : 0x0f172a);
+          (m.yellow.material as THREE.MeshBasicMaterial).color.setHex(lamps.yellow && (!lamps.flashing || flashPulse) ? 0xfacc15 : 0x0f172a);
+          (m.red.material as THREE.MeshBasicMaterial).color.setHex(lamps.red ? 0xef4444 : 0x0f172a);
+          m.feather.visible = lamps.routeFeather;
+        });
+      }
 
       // Headlights & inside-cab interior toggle
       if (cameraModeRef.current === 'WALK' && engine.state.velocityMps > 0.4) {
@@ -1957,6 +1984,13 @@ export function GameCanvas({
         }
       }
 
+      // Recovery snapshot (serialisable only) every ~2s
+      snapshotTimer += frameDt;
+      if (snapshotTimer >= 2) {
+        snapshotTimer = 0;
+        if (engine.shouldPersist()) onSnapshotRef.current?.(engine.exportSnapshot(), cameraModeRef.current);
+      }
+
       // Persist checkpoint every 15s (Section 12.1)
       checkpointTimer += frameDt;
       if (checkpointTimer >= 15 && sessionId) {
@@ -1980,6 +2014,7 @@ export function GameCanvas({
             totalStops: timetable.stops.length,
             overspeedViolations: engine.state.overspeedViolations,
             signalViolations: engine.state.signalViolations,
+            journeyFinished: true,
           })
           .then((res) => onJourneyCompleted(res, engine.state.passengers));
       }
@@ -2022,6 +2057,22 @@ export function GameCanvas({
     };
   }, [formation, graph, onJourneyCompleted, quality, scenario, sessionId, stations, timetable]);
 
+  // Flush a final snapshot when the tab is refreshed/closed/hidden
+  useEffect(() => {
+    const flush = () => {
+      const e = engineRef.current;
+      if (e && e.shouldPersist()) onSnapshotRef.current?.(e.exportSnapshot(), cameraModeRef.current);
+    };
+    const onHide = () => flush();
+    window.addEventListener('pagehide', onHide);
+    window.addEventListener('beforeunload', onHide);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+    return () => {
+      window.removeEventListener('pagehide', onHide);
+      window.removeEventListener('beforeunload', onHide);
+    };
+  }, []);
+
   useEffect(() => {
     if (fullscreen.fullscreenNotice) {
       pushToast(fullscreen.fullscreenNotice, 'info', 'maximize', 'fs-notice');
@@ -2054,6 +2105,7 @@ export function GameCanvas({
         totalStops: timetable.stops.length,
         overspeedViolations: engine.state.overspeedViolations,
         signalViolations: engine.state.signalViolations,
+        journeyFinished: engine.state.journeyFinished,
       })
       .then((res) => onJourneyCompleted(res, engine.state.passengers));
   }

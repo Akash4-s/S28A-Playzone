@@ -147,6 +147,24 @@ export interface SimulationState {
 
 const GRAVITY = 9.80665;
 const HOLD_BUFFER_M = 120;
+/** Serialisable, render-free journey state used for refresh recovery. */
+export interface EngineSnapshot {
+  distanceMeters: number;
+  visualDistanceMeters: number;
+  simTimeSec: number;
+  nextStopIndex: number;
+  completedStops: number;
+  onTimeStops: number;
+  score: number;
+  overspeedViolations: number;
+  signalViolations: number;
+  reverser: ReverserMode;
+  headlights: boolean;
+  timeScale: number;
+  speedKmh: number;
+  savedAt: number;
+}
+
 export const TOP_SPEED_KMH = 130;
 export const HIGH_SPEED_WARN_KMH = 115;
 export const HIGH_SPEED_CRITICAL_KMH = 130;
@@ -424,6 +442,96 @@ export class TrainSimulatorEngine {
 
   public getSignalController(): RailwaySignalAndWarningController {
     return this.signalController;
+  }
+
+  /** Snapshot of recoverable journey progress. Not meaningful while a station stop is being counted (see shouldPersist). */
+  public exportSnapshot(): EngineSnapshot {
+    const s = this.state;
+    return {
+      distanceMeters: s.distanceMeters,
+      visualDistanceMeters: s.visualDistanceMeters,
+      simTimeSec: s.simTimeSec,
+      nextStopIndex: s.nextStopIndex,
+      completedStops: s.completedStops,
+      onTimeStops: s.onTimeStops,
+      score: s.score,
+      overspeedViolations: s.overspeedViolations,
+      signalViolations: s.signalViolations,
+      reverser: s.reverser,
+      headlights: s.headlights,
+      timeScale: s.timeScale,
+      speedKmh: s.speedKmh,
+      savedAt: Date.now(),
+    };
+  }
+
+  /** Don't overwrite the snapshot while a stop is mid-count (IN_ZONE / DOORS_OPEN) so a restore can never double-count it. */
+  public shouldPersist(): boolean {
+    const p = this.state.stopPhase;
+    return !this.state.journeyFinished && !this.state.accident && p !== 'IN_ZONE' && p !== 'DOORS_OPEN';
+  }
+
+  /** Restore progress in a SAFE state: stationary, throttle 0, brakes applied, doors closed. Signals/occupancy recompute on the next step. */
+  public restoreSnapshot(snap: EngineSnapshot): void {
+    const s = this.state;
+    const total = this.totalRouteMeters;
+    s.distanceMeters = Math.max(0, Math.min(total - 50, Number(snap.distanceMeters) || 0));
+    s.visualDistanceMeters = Math.max(0, Number(snap.visualDistanceMeters) || 0);
+    s.simTimeSec = Number(snap.simTimeSec) || s.simTimeSec;
+    s.clockHhMmSs = formatClock(s.simTimeSec);
+    s.nextStopIndex = Math.max(1, Math.min(this.timetable.stops.length - 1, Math.round(snap.nextStopIndex) || 1));
+    s.completedStops = Math.max(0, Math.round(snap.completedStops) || 0);
+    s.onTimeStops = Math.max(0, Math.round(snap.onTimeStops) || 0);
+    s.score = Math.max(0, Math.round(snap.score) || 0);
+    s.overspeedViolations = Math.max(0, Math.round(snap.overspeedViolations) || 0);
+    s.signalViolations = Math.max(0, Math.round(snap.signalViolations) || 0);
+    s.headlights = Boolean(snap.headlights);
+    s.timeScale = [0.25, 0.5, 1, 2, 5, 10, 20, 50].includes(snap.timeScale) ? snap.timeScale : 1;
+    s.velocityMps = 0;
+    s.speedKmh = 0;
+    s.accelerationMps2 = 0;
+    s.throttle = 0;
+    s.serviceBrake = 0.6;
+    s.emergencyBrake = false;
+    s.autoStop = false;
+    s.autoStopTarget = 'NONE';
+    s.driveMode = 'NORMAL';
+    s.doorsOpen = false;
+    s.reverser = snap.reverser === -1 ? 1 : snap.reverser; // never restore into reverse
+    s.stopPhase = s.distanceMeters > 100 ? 'EN_ROUTE' : 'READY';
+    s.dwellSecondsRemaining = 0;
+    s.accident = false;
+    s.accidentInfo = null;
+    // keep other traffic well clear of the restored position (no instant collision / occupied block)
+    for (const ai of s.aiTrains) {
+      if (Math.abs(ai.distanceMeters - s.distanceMeters) < 8000) {
+        ai.distanceMeters = Math.min(total - 500, Math.max(500, s.distanceMeters + (ai.direction === 1 ? 14000 : 9000)));
+      }
+    }
+    s.statusMessage = 'Journey restored. Train held stationary — release brake (X) and set throttle (W) to continue.';
+  }
+
+  private visTable: Float32Array | null = null;
+  private static readonly VIS_STEP = 10;
+
+  /** All fixed trackside signals (world positions are route metres along the line; never player-relative). */
+  public get trackSignals(): readonly import('./world/signalTypes').RailwaySignalState[] {
+    return this.signalController.signals;
+  }
+
+  /** Maps a route distance to cumulative visual (world) distance so fixed objects stay put despite open-run compression. */
+  public routeToVisual(routeMeters: number): number {
+    const STEP = TrainSimulatorEngine.VIS_STEP;
+    if (!this.visTable) {
+      const n = Math.ceil(this.totalRouteMeters / STEP) + 2;
+      const t = new Float32Array(n);
+      for (let i = 1; i < n; i++) t[i] = t[i - 1] + STEP / this.routeScaleAt((i - 0.5) * STEP);
+      this.visTable = t;
+    }
+    const t = this.visTable;
+    const x = Math.max(0, routeMeters) / STEP;
+    const i = Math.min(t.length - 2, Math.floor(x));
+    return t[i] + (t[i + 1] - t[i]) * (x - i);
   }
 
   /** After an accident: clear wreckage/overshoot, back train safely behind signal, and allow cautious restart. */

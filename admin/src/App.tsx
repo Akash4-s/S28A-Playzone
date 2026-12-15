@@ -2,6 +2,8 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import { adminApi } from './api';
 import { GameApp } from './game/GameApp';
 import { IntroSplash } from './game/IntroSplash';
+import { NotFoundScreen } from './game/RecoveryScreens';
+import { navigate, parseRoute, usePath } from './game/router';
 import type {
   DashboardResponse,
   ImportTimetableResponse,
@@ -61,9 +63,24 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export function App() {
-  const [introDone, setIntroDone] = useState(false);
-  const [viewMode, setViewMode] = useState<'GAME' | 'ADMIN'>('GAME');
-  const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
+  const path = usePath();
+  const route = parseRoute(path);
+  const viewMode: 'GAME' | 'ADMIN' = route.kind === 'admin' ? 'ADMIN' : 'GAME';
+  // Intro splash only on a fresh visit to the landing page; refreshes and deep links skip it.
+  const [introDone, setIntroDoneState] = useState(() => {
+    try {
+      return window.sessionStorage.getItem('railverse.introDone') === '1' || window.location.pathname !== '/';
+    } catch {
+      return false;
+    }
+  });
+  const setIntroDone = (v: boolean) => {
+    setIntroDoneState(v);
+    try { window.sessionStorage.setItem('railverse.introDone', '1'); } catch { /* ignore */ }
+  };
+  const TABS: TabKey[] = ['dashboard', 'timetable', 'route', 'import', 'queue'];
+  const activeTab: TabKey = route.kind === 'admin' && route.tab && (TABS as string[]).includes(route.tab) ? (route.tab as TabKey) : 'dashboard';
+  const setActiveTab = (t: TabKey) => navigate(t === 'dashboard' ? '/admin' : `/admin/${t}`);
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
   const [timetable, setTimetable] = useState<TimetableResponse | null>(null);
   const [routeGraph, setRouteGraph] = useState<RouteGraphResponse | null>(null);
@@ -98,10 +115,14 @@ export function App() {
     }
   }, [refreshAll, viewMode]);
 
+  if (route.kind === 'admin' && route.tab && !(TABS as string[]).includes(route.tab)) {
+    return <NotFoundScreen path={path} onHome={() => navigate('/')} />;
+  }
+
   if (viewMode === 'GAME') {
     return (
       <>
-        <GameApp onOpenAdmin={() => setViewMode('ADMIN')} introDone={introDone} />
+        <GameApp onOpenAdmin={() => navigate('/admin')} introDone={introDone} />
         {!introDone && <IntroSplash onComplete={() => setIntroDone(true)} />}
       </>
     );
@@ -173,7 +194,7 @@ export function App() {
           </div>
         </div>
         <div className="btn-row" style={{ marginBottom: 0 }}>
-          <button type="button" className="btn btn-primary" onClick={() => setViewMode('GAME')}>
+          <button type="button" className="btn btn-primary" onClick={() => navigate('/')}>
             ← Back to 3D Train Simulator Game
           </button>
           <button type="button" className="btn" onClick={() => void refreshAll()}>

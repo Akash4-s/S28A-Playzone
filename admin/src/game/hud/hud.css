@@ -1261,3 +1261,13 @@
   .rf-cam-micro { right: 8px; bottom: 86px; }
   .rf-inspect-card { position: static; transform: none; width: 100%; margin: 0 auto 4px; }
 }
+
+/* Slim driving dock (desktop): BP/MR pills sit on the card's top edge, compact levers */
+@media (min-width: 961px) {
+  .rf-dock { padding: 4px 12px 5px; gap: 0; }
+  .rf-dock:not(.collapsed) { margin-top: 10px; }
+  .rf-dock .rf-dock-meta { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); padding-right: 0; gap: 6px; }
+  .rf-dock .rf-dock-meta span { background: rgba(15, 25, 48, 0.92); }
+  .rf-dock-row { gap: 10px; }
+  .rf-dock .rf-lever-card.compact { width: 60px; }
+}
