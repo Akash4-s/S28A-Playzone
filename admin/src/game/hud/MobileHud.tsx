@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from '../icons';
 import { CAMERA_MODE_LIST, type CameraControlState } from '../cameraController';
 import type { CameraMode, SimulationState } from '../simulation';
@@ -6,6 +6,7 @@ import type { FullscreenController } from '../useFullscreen';
 import type { StationMeta, TimetableResponse } from '../../types';
 import type { HudActions } from './SimulatorHud';
 import { LeverControl } from './LeverControl';
+import { SwipeDismiss } from './SwipeDismiss';
 import { SatelliteMap, type MapPoint } from './SatelliteMap';
 import './mobileHud.css';
 
@@ -79,6 +80,9 @@ export function MobileHud({
   const showPfPopup = approaching && distMeters > 560 && distMeters <= 3000 && !doneKeys[`pf:${stopPopupKey}`];
   const showAutoPopup = approaching && distMeters > 6 && distMeters <= 2500 && !hud.autoStop && !doneKeys[`auto:${stopPopupKey}`];
   const markDone = (k: string) => setDoneKeys((v) => ({ ...v, [k]: true }));
+  const [dismissedWarn, setDismissedWarn] = useState<string | null>(null);
+  const warnKey = `${hud.warning.level}|${hud.warning.instruction}`;
+  useEffect(() => { if (hud.warning.level === 0) setDismissedWarn(null); }, [hud.warning.level]);
 
   const isMoving = hud.velocityMps > 0.3;
   const over = hud.speedKmh > hud.postedSpeedLimitKmh + 2;
@@ -255,7 +259,8 @@ export function MobileHud({
       </div>
 
       {/* Collision / Emergency Brake / Work Zone Warning Pill */}
-      {hud.warning.level > 0 && (
+      {hud.warning.level > 0 && dismissedWarn !== warnKey && (
+        <SwipeDismiss onDismiss={() => setDismissedWarn(warnKey)}>
         <div className={`mh-warn lvl-${hud.warning.level}`} role="alert">
           <Icon name="alert" size={16} />
           <span>
@@ -266,12 +271,14 @@ export function MobileHud({
             <button type="button" onClick={actions.toggleEBrake}>E-BRAKE</button>
           )}
         </div>
+        </SwipeDismiss>
       )}
 
       {/* Approaching Platform Selection & Auto-Stop Compact Prompt */}
       {(showPfPopup || showAutoPopup) && (
         <div className="mh-popstack">
           {showPfPopup && (
+            <SwipeDismiss onDismiss={() => markDone(`pf:${stopPopupKey}`)}>
             <div className="mh-mini-prompt">
               <span>{nextCode} PF {pf}:</span>
               <div className="mh-pf-chips">
@@ -291,13 +298,16 @@ export function MobileHud({
               </div>
               <button type="button" className="x" onClick={() => markDone(`pf:${stopPopupKey}`)}><Icon name="close" size={13} /></button>
             </div>
+            </SwipeDismiss>
           )}
           {showAutoPopup && (
+            <SwipeDismiss onDismiss={() => markDone(`auto:${stopPopupKey}`)}>
             <div className="mh-mini-prompt">
               <span>Auto-stop {nextCode} ({Math.round(distMeters)}m)?</span>
               <button type="button" className="go" onClick={() => { actions.stopTrain(); markDone(`auto:${stopPopupKey}`); }}>Auto</button>
               <button type="button" className="x" onClick={() => markDone(`auto:${stopPopupKey}`)}><Icon name="close" size={13} /></button>
             </div>
+            </SwipeDismiss>
           )}
         </div>
       )}

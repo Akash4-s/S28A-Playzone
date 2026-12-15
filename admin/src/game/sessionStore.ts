@@ -106,3 +106,24 @@ export const dismissRecovery = (sessionId: string): void => {
     /* ignore */
   }
 };
+
+/** Remembers the platform a journey ended on, so the next journey/mission from that station starts on the same platform. */
+const ARRIVAL_KEY = 'railverse.arrivalPlatform.v1';
+export function saveArrivalPlatform(stationCode: string, platform: number): void {
+  try {
+    const all = JSON.parse(window.localStorage.getItem(ARRIVAL_KEY) || '{}') as Record<string, number>;
+    all[stationCode] = platform;
+    window.localStorage.setItem(ARRIVAL_KEY, JSON.stringify(all));
+  } catch {
+    /* best effort */
+  }
+}
+export function loadArrivalPlatform(stationCode: string): number | null {
+  try {
+    const all = JSON.parse(window.localStorage.getItem(ARRIVAL_KEY) || '{}') as Record<string, number>;
+    const v = all[stationCode];
+    return Number.isInteger(v) && v >= 1 && v <= 5 ? v : null;
+  } catch {
+    return null;
+  }
+}

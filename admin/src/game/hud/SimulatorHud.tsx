@@ -8,6 +8,7 @@ import type { TimeOfDayMode, WeatherKind } from '../world/weatherSystem';
 import type { StationMeta, TimetableResponse } from '../../types';
 import { MobileHud } from './MobileHud';
 import { LeverControl } from './LeverControl';
+import { SwipeDismiss } from './SwipeDismiss';
 import { SatelliteMap, type MapPoint } from './SatelliteMap';
 import './hud.css';
 
@@ -536,6 +537,11 @@ export function SimulatorHud(p: SimulatorHudProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   const [doneKeys, setDoneKeys] = useState<Record<string, boolean>>({});
+  // Alerts can be dismissed (swipe / ×). A dismissed alert stays hidden until its message changes or clears.
+  const [dismissedWarn, setDismissedWarn] = useState<string | null>(null);
+  const warnKey = `${p.hud.warning.level}|${p.hud.warning.instruction}`;
+  const warnActive = p.hud.warning.level > 0 || p.hud.emergencyBrake;
+  useEffect(() => { if (!warnActive) setDismissedWarn(null); }, [warnActive]);
   const markDone = (k: string) => setDoneKeys((v) => ({ ...v, [k]: true }));
   const { hud, timetable, stations, actions, mapOpen } = p;
   const stops = timetable.stops;
@@ -933,7 +939,9 @@ export function SimulatorHud(p: SimulatorHudProps) {
           </div>
         )}
 
-        {!hide && hud.warning.level > 0 && !hud.accident && (
+        <div className="rf-notice-rail">
+        {!hide && hud.warning.level > 0 && !hud.accident && dismissedWarn !== warnKey && (
+          <SwipeDismiss onDismiss={() => setDismissedWarn(warnKey)}>
           <div className={`rf-warn-banner lvl-${hud.warning.level}`} role="alert" aria-live="assertive">
             <div className="rf-warn-main">
               <span className="rf-warn-badge">L{hud.warning.level} · {hud.warning.label}</span>
@@ -951,10 +959,13 @@ export function SimulatorHud(p: SimulatorHudProps) {
               </button>
             )}
             {hud.emergencyBrake && <span className="rf-ebrake-pill">BP {hud.bpPressureBar.toFixed(1)} BAR</span>}
+            <button type="button" className="rf-notice-x" onClick={() => setDismissedWarn(warnKey)} aria-label="Dismiss alert"><Icon name="close" size={14} /></button>
           </div>
+          </SwipeDismiss>
         )}
 
-        {!hide && hud.warning.level === 0 && hud.emergencyBrake && !hud.accident && (
+        {!hide && hud.warning.level === 0 && hud.emergencyBrake && !hud.accident && dismissedWarn !== 'EBRAKE' && (
+          <SwipeDismiss onDismiss={() => setDismissedWarn('EBRAKE')}>
           <div className="rf-warn-banner lvl-3" role="status">
             <div className="rf-warn-main">
               <span className="rf-warn-badge">E-BRAKE</span>
@@ -963,12 +974,15 @@ export function SimulatorHud(p: SimulatorHudProps) {
                 <small>Come to a standstill before releasing (Space).</small>
               </div>
             </div>
+            <button type="button" className="rf-notice-x" onClick={() => setDismissedWarn('EBRAKE')} aria-label="Dismiss alert"><Icon name="close" size={14} /></button>
           </div>
+          </SwipeDismiss>
         )}
 
         {!hide && (showPfPopup || showAutoPopup) && (
           <div className="rf-popstack">
             {showPfPopup && (
+              <SwipeDismiss onDismiss={() => markDone(`pf:${stopPopupKey}`)}>
               <div className="rf-glass rf-popup" role="dialog" aria-label="Select platform">
                 <div className="rf-pop-top">
                   <span className="rf-nbadge">ROUTE</span>
@@ -981,8 +995,10 @@ export function SimulatorHud(p: SimulatorHudProps) {
                   ))}
                 </div>
               </div>
+              </SwipeDismiss>
             )}
             {showAutoPopup && (
+              <SwipeDismiss onDismiss={() => markDone(`auto:${stopPopupKey}`)}>
               <div className="rf-glass rf-popup" role="dialog" aria-label="Auto stop">
                 <div className="rf-pop-top">
                   <span className="rf-nbadge amber">AUTO</span>
@@ -994,9 +1010,11 @@ export function SimulatorHud(p: SimulatorHudProps) {
                   <button type="button" onClick={() => markDone(`auto:${stopPopupKey}`)}>Manual</button>
                 </div>
               </div>
+              </SwipeDismiss>
             )}
           </div>
         )}
+        </div>
       </div>
 
       {hud.accident && (
@@ -1087,7 +1105,7 @@ export function SimulatorHud(p: SimulatorHudProps) {
                   <LeverControl
                     kind="thr"
                     label="Throttle"
-                    compact
+                    horizontal
                     pct={thr}
                     disabled={hud.emergencyBrake}
                     title={`Throttle ${thr}% (W / S, drag lever, or hold ^/v)`}
@@ -1122,7 +1140,7 @@ export function SimulatorHud(p: SimulatorHudProps) {
                   <LeverControl
                     kind="brk"
                     label="Brake"
-                    compact
+                    horizontal
                     pct={brk}
                     title={`Service Brake ${brk}% (X, drag lever, or hold ^/v)`}
                     ariaLabel="Service brake"

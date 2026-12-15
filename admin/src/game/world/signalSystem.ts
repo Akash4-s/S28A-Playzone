@@ -594,6 +594,16 @@ export class RailwaySignalAndWarningController {
     this.buildSignals(totalRouteMeters, stops, singleLineRanges);
   }
 
+  /** Stations whose STARTER (departure) signals are held at danger while boarding / door operations are still in progress. */
+  private departureHolds = new Set<string>();
+
+  public setDepartureHolds(codes: string[]): void {
+    const next = new Set(codes);
+    const changed = next.size !== this.departureHolds.size || [...next].some((c) => !this.departureHolds.has(c));
+    this.departureHolds = next;
+    if (changed) this.lastCache = null;
+  }
+
   public setSignallingRegime(regime: SignallingRegime): void {
     this.config.signals.regime = regime;
     this.config.signals.supportDoubleYellow = regime === 'IR_4_ASPECT_MACLS';
@@ -845,6 +855,8 @@ export class RailwaySignalAndWarningController {
         });
 
         sig.aspect = evalRes.aspect;
+        const departureHeld = sig.role === 'STARTER' && !!sig.stationCode && this.departureHolds.has(sig.stationCode);
+        if (departureHeld) sig.aspect = 'STOP';
         sig.routeStatus = evalRes.routeStatus;
         sig.pointPosition = evalRes.pointPosition;
         sig.routeLocked = evalRes.routeLocked;
@@ -863,7 +875,7 @@ export class RailwaySignalAndWarningController {
               ? 'OBSTRUCTED'
               : 'CLEAR'
           : 'END OF CORRIDOR';
-        sig.reason = evalRes.reason;
+        sig.reason = departureHeld ? 'Departure signal held at danger — boarding in progress, wait for right-of-way' : evalRes.reason;
         sig.lamps = SignalAspectController.computeLamps(
           sig.aspect,
           sig.routeLocked && sig.pointPosition === 'REVERSE',

@@ -30,9 +30,30 @@ export type SignalAspect = WorldSignalAspect;
 export type { SignallingRegime, SignalInspectionSnapshot, TrackLineId };
 export type StopPhase = 'EN_ROUTE' | 'APPROACHING' | 'IN_ZONE' | 'DOORS_OPEN' | 'READY' | 'OVERSHOT';
 
+/** Real Indian Railways services (numbers/names from the IR timetable dataset) used for background traffic. */
+export type AiTrainKind = 'SHTB' | 'SF' | 'MAIL';
+export const AI_UP_TRAINS: Array<{ no: string; name: string; kind: AiTrainKind }> = [
+  { no: '12013', name: 'New Delhi-Amritsar Shatabdi Express', kind: 'SHTB' },
+  { no: '12903', name: 'Golden Temple Mail', kind: 'SF' },
+  { no: '12925', name: 'Paschim Express', kind: 'SF' },
+  { no: '13005', name: 'Howrah-Amritsar Mail', kind: 'MAIL' },
+  { no: '12715', name: 'Sachkhand Express', kind: 'SF' },
+  { no: '12459', name: 'New Delhi-Amritsar Intercity Express', kind: 'SF' },
+];
+export const AI_DN_TRAINS: Array<{ no: string; name: string; kind: AiTrainKind }> = [
+  { no: '12014', name: 'Amritsar-New Delhi Shatabdi', kind: 'SHTB' },
+  { no: '12030', name: 'Amritsar-New Delhi Swarna Shatabdi Express', kind: 'SHTB' },
+  { no: '12904', name: 'Golden Temple Mail', kind: 'SF' },
+  { no: '12926', name: 'Paschim Express', kind: 'SF' },
+  { no: '13006', name: 'Amritsar-Howrah Mail', kind: 'MAIL' },
+  { no: '12460', name: 'Amritsar-New Delhi Intercity Express', kind: 'SF' },
+];
+
 export interface AiTrainEntity {
   id: string;
   name: string;
+  trainNumber: string;
+  kind: AiTrainKind;
   trackId: TrackLineId;
   direction: 1 | -1; // +1 same direction (UP), -1 opposite direction (DN)
   distanceMeters: number;
@@ -203,6 +224,11 @@ export class TrainSimulatorEngine {
   private readonly coachCouplerVels: number[] = Array(8).fill(0);
   private overspeedCooldown = 0;
   private spadCooldown = 0;
+  /** Real seconds the player has been held at a red signal because of an AI train in the block ahead. */
+  private redHoldSec = 0;
+  private wasDepartureHeld = false;
+  /** AI train id -> sim time until which the control room is clearing it out of the way. */
+  private readonly clearUntil = new Map<string, number>();
   private readonly passengerSim: PassengerSimulationEngine;
   private passengerSnapAccum = 0;
   private stopDwellTotalSec = 12;
@@ -276,9 +302,12 @@ export class TrainSimulatorEngine {
         6500 + ((i * 38_000) % Math.max(2000, this.totalRouteMeters - 7500)),
       );
       const baseSpd = oncoming ? 26 : 19;
+      const real = oncoming ? AI_DN_TRAINS[(i >> 1) % AI_DN_TRAINS.length] : AI_UP_TRAINS[(i >> 1) % AI_UP_TRAINS.length];
       aiTrains.push({
-        id: `AI_${12000 + i * 17}`,
-        name: oncoming ? `AI Express ${12000 + i * 17} (Down)` : `AI Freight ${54000 + i * 11}`,
+        id: `${real.no} ${real.name}`,
+        name: `${real.no} ${real.name}`,
+        trainNumber: real.no,
+        kind: real.kind,
         trackId: oncoming ? 'DN' : 'UP',
         direction: oncoming ? -1 : 1,
         distanceMeters: oncoming ? dnPos : upPos,
@@ -774,14 +803,25 @@ export class TrainSimulatorEngine {
             : ai.aspect === 'PRELIM_CAUTION'
               ? Math.min(ai.baseSpeedMps, 22)
               : ai.baseSpeedMps;
+      const clearing = (this.clearUntil.get(ai.id) ?? 0) > s.simTimeSec;
+      if (!clearing && this.clearUntil.has(ai.id)) {
+        this.clearUntil.delete(ai.id);
+        ai.speedMps = Math.min(ai.speedMps, ai.baseSpeedMps);
+      }
       const accelRate = targetSpd < ai.speedMps ? 1.15 : 0.55;
-      if (ai.speedMps < targetSpd) ai.speedMps = Math.min(targetSpd, ai.speedMps + accelRate * dt);
+      if (clearing) {
+        // Dispatcher gives the blocking train a normal departure: smooth acceleration to ~145 km/h in *visual* m/s,
+        // converted to route m/s for the compressed open run (no teleport, no sprint).
+        const aiScale = this.routeScaleAt(ai.distanceMeters);
+        const visual = Math.min(40, ai.speedMps / aiScale + 2.5 * dt);
+        ai.speedMps = visual * aiScale;
+      } else if (ai.speedMps < targetSpd) ai.speedMps = Math.min(targetSpd, ai.speedMps + accelRate * dt);
       else if (ai.speedMps > targetSpd) ai.speedMps = Math.max(targetSpd, ai.speedMps - accelRate * dt);
 
       let nextDist = ai.distanceMeters + ai.direction * ai.speedMps * dt;
       // Prevent any AI train from ever overlapping/clipping through another AI train on the same track
       for (const other of s.aiTrains) {
-        if (other === ai || other.trackId !== ai.trackId) continue;
+        if (clearing || other === ai || other.trackId !== ai.trackId) continue;
         const otherTail = other.direction === 1 ? other.distanceMeters - other.lengthMeters : other.distanceMeters + other.lengthMeters;
         const gapBefore = ai.direction === 1 ? otherTail - ai.distanceMeters : ai.distanceMeters - otherTail;
         const gapAfter = ai.direction === 1 ? otherTail - nextDist : nextDist - otherTail;
@@ -802,6 +842,16 @@ export class TrainSimulatorEngine {
             ? Math.min(this.totalRouteMeters - 500, s.distanceMeters + 22000)
             : safeWrap;
       }
+    }
+
+    // Departure (starter) signal stays red until boarding / door operations at this station are finished
+    {
+      const atOrigin = s.nextStopIndex === 1 && s.distanceMeters < 150;
+      const stopHere = atOrigin ? this.timetable.stops[0] : s.stopPhase === 'IN_ZONE' || s.stopPhase === 'DOORS_OPEN' ? this.timetable.stops[s.nextStopIndex] : null;
+      const holding = !!stopHere && s.velocityMps < 1 && (this.passengerSim.isExchangeInProgress() || s.doorsOpen || s.dwellSecondsRemaining > 0);
+      this.signalController.setDepartureHolds(holding && stopHere ? [stopHere.stationCode] : []);
+      if (this.wasDepartureHeld && !holding && stopHere && !s.accident) s.statusMessage = `Departure signal CLEAR at ${stopHere.stationCode} — you have right of way, depart now.`;
+      this.wasDepartureHeld = holding;
     }
 
     const scale = this.routeScaleAt(s.distanceMeters);
@@ -841,6 +891,27 @@ export class TrainSimulatorEngine {
       .sort((a, b) => (travelDir === 1 ? a.distanceMeters - b.distanceMeters : b.distanceMeters - a.distanceMeters))[0];
 
     const gapReal = sameDirAhead ? Math.abs(sameDirAhead.distanceMeters - s.distanceMeters) / scale : 99999;
+
+    // Red-signal watchdog: a train ahead must never hold the player for more than ~30 s
+    if (s.nextSignalAspect === 'STOP' && sameDirAhead && gapReal < 3000 && !s.accident) {
+      this.redHoldSec += dt;
+      if (this.redHoldSec >= 1.5) {
+        this.redHoldSec = 0;
+        for (const a of s.aiTrains) {
+          const ahead = travelDir === 1 ? a.distanceMeters - s.distanceMeters : s.distanceMeters - a.distanceMeters;
+          if (a.trackId === s.playerTrackId && a.direction === travelDir && ahead > 0 && ahead < 16000) {
+            this.clearUntil.set(a.id, s.simTimeSec + 45);
+          }
+        }
+        s.statusMessage = 'Control room: train ahead is being dispatched — signal will clear shortly.';
+      }
+    } else {
+      this.redHoldSec = Math.max(0, this.redHoldSec - dt * 2);
+      if (s.nextSignalAspect !== 'STOP' && this.clearUntil.size > 0) {
+        // signal has cleared: release the dispatched trains; they ease back to their normal running speed on their own
+        this.clearUntil.clear();
+      }
+    }
     const sigEval = this.signalController.evaluate({
       simTimeSec: s.simTimeSec,
       distanceMeters: s.distanceMeters,

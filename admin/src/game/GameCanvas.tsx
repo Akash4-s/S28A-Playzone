@@ -5,6 +5,8 @@ import { apiClient } from './apiBridge';
 import { TrainAudioEngine } from './audio';
 import { useFullscreen } from './useFullscreen';
 import { Icon, type IconName } from './icons';
+import { loadArrivalPlatform, saveArrivalPlatform } from './sessionStore';
+import { SwipeDismiss } from './hud/SwipeDismiss';
 import { SimulatorHud, TIME_SCALES, type HudActions, type YardTrainMarker } from './hud/SimulatorHud';
 import { buildCabInterior } from './cabBuilder';
 import { buildStation } from './stationBuilder';
@@ -186,10 +188,10 @@ export function GameCanvas({
   const lastMsgKeyRef = useRef('');
   const resetViewRef = useRef<() => void>(() => {});
   const announceRef = useRef<() => void>(() => {});
-  const notifyRef = useRef<(text: string, kind?: ToastKind, icon?: IconName, key?: string) => void>(() => {});
+  const notifyRef = useRef<(text: string, kind?: ToastKind, icon?: IconName, key?: string, ttl?: number) => void>(() => {});
 
-  const pushToast = useCallback((text: string, kind: ToastKind = 'info', icon: IconName = 'info', key: string = text) => {
-    const ttl = kind === 'danger' ? 5200 : 3400;
+  const pushToast = useCallback((text: string, kind: ToastKind = 'info', icon: IconName = 'info', key: string = text, ttlOverride?: number) => {
+    const ttl = ttlOverride ?? (kind === 'danger' ? 5200 : 3400);
     setToasts((prev) => {
       const id = ++toastIdRef.current;
       if (prev.some((t) => t.key === key)) return prev.map((t) => (t.key === key ? { ...t, id, text, kind, icon, ttl } : t));
@@ -227,6 +229,15 @@ export function GameCanvas({
       }
       pausedRef.current = true;
       setPaused(true);
+    }
+    // Career/next journey continuity: start on the platform the previous journey ended on at this station
+    {
+      const originCode = timetable.stops[0]?.stationCode;
+      const savedPf = originCode && !initialSnapshotRef.current ? loadArrivalPlatform(originCode) : null;
+      if (originCode && savedPf) {
+        const count = Math.min(5, Math.max(2, stations?.[originCode]?.platformCount ?? 2));
+        pfOverridesRef.current[originCode] = Math.min(savedPf, count);
+      }
     }
     engineRef.current = engine;
     const audio = new TrainAudioEngine();
@@ -707,7 +718,13 @@ export function GameCanvas({
     const aiMeshes: THREE.Group[] = engine.state.aiTrains.map((_, idx) => {
       const g = new THREE.Group();
       const locoWrap = new THREE.Group();
-      locoWrap.add(idx % 3 === 0 ? buildWap4Mesh() : idx % 3 === 1 ? buildWdp4dMesh() : buildRealWap7Mesh('30310', 'RPM'));
+      const aiKind = engine.state.aiTrains[idx]?.kind;
+      // Electric corridor: Shatabdis run WAP-7, mail/express services alternate WAP-4 / WAP-7
+      locoWrap.add(
+        aiKind === 'SHTB' || idx % 2 === 1
+          ? buildRealWap7Mesh(`3${(engine.state.aiTrains[idx]?.trainNumber ?? '0310').slice(-4)}`, 'GZB')
+          : buildWap4Mesh(),
+      );
       const c1 = new THREE.Group();
       c1.add(buildRealCoachMesh(idx % 2 === 0 ? 'ICF_BLUE' : 'LHB_RED'));
       c1.position.z = 22.8;
@@ -2007,6 +2024,10 @@ export function GameCanvas({
 
       if (engine.state.journeyFinished && !completedSentRef.current) {
         completedSentRef.current = true;
+        {
+          const endCode = timetable.stops[timetable.stops.length - 1]?.stationCode;
+          if (endCode) saveArrivalPlatform(endCode, effectivePlatform(endCode, stations?.[endCode]?.platformCount ?? 2));
+        }
         void apiClient
           .completeSession(sessionId, {
             score: engine.state.score,
@@ -2093,6 +2114,28 @@ export function GameCanvas({
     const c = classifyMessage(statusMessage);
     pushToast(statusMessage, c.kind, c.icon, key);
   }, [statusMessage, pushToast]);
+
+  // Gentle reminders: if the driver leaves something applied/incorrect for a while, flash a short 2 s alert
+  const remindRef = useRef<Record<string, { since: number | null; last: number }>>({});
+  useEffect(() => {
+    if (!hud || paused || hud.accident) return;
+    const now = performance.now();
+    const check = (id: string, active: boolean, afterMs: number, repeatMs: number, text: string, icon: IconName) => {
+      const r = (remindRef.current[id] ??= { since: null, last: 0 });
+      if (!active) { r.since = null; return; }
+      if (r.since === null) r.since = now;
+      if (now - r.since >= afterMs && now - r.last >= repeatMs) {
+        r.last = now;
+        pushToast(text, 'warn', icon, `remind-${id}`, 2000);
+      }
+    };
+    const stopped = hud.speedKmh < 1;
+    check('ebrake', hud.emergencyBrake && stopped, 6000, 25000, 'Emergency brake is still applied — release it (Space) to move.', 'ebrake');
+    check('sbrake', !hud.emergencyBrake && hud.serviceBrake >= 0.25 && hud.throttle > 0.05 && hud.speedKmh < 3, 4000, 15000, 'Brake is applied — release the brake (X) before accelerating.', 'brake');
+    check('neutral', hud.reverser === 0 && hud.throttle > 0.05 && stopped, 3000, 15000, 'Reverser is in Neutral — select Forward (V) to move.', 'rev');
+    check('doors', hud.doorsOpen && hud.throttle > 0.05 && stopped && hud.passengers.exchangePhase !== 'BOARDING' && hud.passengers.exchangePhase !== 'ALIGHTING', 2500, 12000, 'Doors are open — close the doors (E) before departing.', 'doorOpen');
+    check('idle', !hud.doorsOpen && !hud.emergencyBrake && stopped && hud.throttle < 0.02 && hud.serviceBrake < 0.05 && hud.nextSignalAspect !== 'STOP' && hud.passengers.exchangePhase !== 'BOARDING' && hud.stopPhase === 'EN_ROUTE', 30000, 60000, 'Signal is clear — set throttle (W) to continue the journey.', 'throttle');
+  }, [hud, paused, pushToast]);
 
   function handleFinishEarly() {
     const engine = engineRef.current;
@@ -2288,12 +2331,14 @@ function ToastItem({ toast, onDone }: { toast: Toast; onDone: (id: number) => vo
     return () => window.clearTimeout(t);
   }, [toast.id, toast.ttl, onDone]);
   return (
-    <div className={`toast toast-${toast.kind}`} role="status" key={toast.id}>
-      <span className="toast-icon">
-        <Icon name={toast.icon} size={18} />
-      </span>
-      <span className="toast-text">{toast.text}</span>
-    </div>
+    <SwipeDismiss onDismiss={() => onDone(toast.id)}>
+      <div className={`toast toast-${toast.kind}`} role="status" key={toast.id}>
+        <span className="toast-icon">
+          <Icon name={toast.icon} size={18} />
+        </span>
+        <span className="toast-text">{toast.text}</span>
+      </div>
+    </SwipeDismiss>
   );
 }
 

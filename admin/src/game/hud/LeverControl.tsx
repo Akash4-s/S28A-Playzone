@@ -7,6 +7,8 @@ export interface LeverControlProps {
   pct: number;
   disabled?: boolean;
   compact?: boolean;
+  /** Desktop layout: slim horizontal slider instead of the vertical lever. */
+  horizontal?: boolean;
   title: string;
   ariaLabel: string;
   onChange: (pct: number) => void;
@@ -23,6 +25,7 @@ export function LeverControl({
   pct,
   disabled = false,
   compact = false,
+  horizontal = false,
   title,
   ariaLabel,
   onChange,
@@ -59,10 +62,15 @@ export function LeverControl({
     holdTimerRef.current = window.setInterval(() => applyStep(delta), 55);
   };
 
-  const updateFromPointer = (clientY: number) => {
+  const updateFromPointer = (clientX: number, clientY: number) => {
     const el = trackRef.current;
     if (!el || disabled) return;
     const rect = el.getBoundingClientRect();
+    if (horizontal) {
+      if (rect.width <= 0) return;
+      onChangeRef.current(Math.min(100, Math.max(0, Math.round(((clientX - rect.left) / rect.width) * 100))));
+      return;
+    }
     if (rect.height <= 0) return;
     const raw = (1 - (clientY - rect.top) / rect.height) * 100;
     const next = Math.min(100, Math.max(0, Math.round(raw)));
@@ -74,12 +82,12 @@ export function LeverControl({
     e.preventDefault();
     draggingRef.current = true;
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    updateFromPointer(e.clientY);
+    updateFromPointer(e.clientX, e.clientY);
   };
 
   const onTrackPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!draggingRef.current || disabled) return;
-    updateFromPointer(e.clientY);
+    updateFromPointer(e.clientX, e.clientY);
   };
 
   const onTrackPointerEnd = () => {
@@ -109,6 +117,44 @@ export function LeverControl({
       onChangeRef.current(100);
     }
   };
+
+  if (horizontal) {
+    return (
+      <div className={`rf-hlever ${kind} ${clamped > 0 ? 'active' : ''} ${disabled ? 'is-disabled' : ''}`} title={title} onWheel={onWheel}>
+        <button type="button" className="rf-hlever-readout" disabled={disabled} title="Double-tap to reset to 0%" onDoubleClick={() => !disabled && onChangeRef.current(0)}>
+          <Icon name={kind === 'thr' ? 'throttle' : 'brake'} size={20} />
+          <strong>{clamped}%</strong>
+        </button>
+        <button type="button" className="rf-hlever-step" disabled={disabled || clamped <= 0} aria-label={`Decrease ${ariaLabel}`}
+          onPointerDown={startHold(-5)} onPointerUp={stopHold} onPointerCancel={stopHold} onPointerLeave={stopHold}>
+          <Icon name="minus" size={14} />
+        </button>
+        <div
+          ref={trackRef}
+          className="rf-hlever-track"
+          role="slider"
+          tabIndex={disabled ? -1 : 0}
+          aria-label={ariaLabel}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={clamped}
+          aria-disabled={disabled}
+          onPointerDown={onTrackPointerDown}
+          onPointerMove={onTrackPointerMove}
+          onPointerUp={onTrackPointerEnd}
+          onPointerCancel={onTrackPointerEnd}
+          onKeyDown={onKeyDown}
+        >
+          <div className="rf-hlever-slot"><div className="rf-hlever-fill" style={{ width: `${clamped}%` }} /></div>
+          <div className="rf-hlever-knob" style={{ left: `${clamped}%` }} />
+        </div>
+        <button type="button" className="rf-hlever-step" disabled={disabled || clamped >= 100} aria-label={`Increase ${ariaLabel}`}
+          onPointerDown={startHold(4)} onPointerUp={stopHold} onPointerCancel={stopHold} onPointerLeave={stopHold}>
+          <Icon name="plus" size={14} />
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div
