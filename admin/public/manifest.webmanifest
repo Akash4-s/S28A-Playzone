@@ -1,0 +1,23 @@
+{
+  "name": "RAILVERSE INDIA — Indian Railway Train Simulator",
+  "short_name": "RAILVERSE INDIA",
+  "description": "The Ultimate 3D Indian Railway Train Simulator with Career Missions, Authentic Locomotives and Corridor Routes.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#060b16",
+  "theme_color": "#070d18",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "64x64",
+      "type": "image/png"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

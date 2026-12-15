@@ -1,10 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '../icons';
 import { CAMERA_MODE_LIST, type CameraControlState } from '../cameraController';
+import type { FullscreenController } from '../useFullscreen';
 import type { CameraMode, DriveMode, ReverserMode, SignallingRegime, SimulationState } from '../simulation';
 import { TOP_SPEED_KMH } from '../simulation';
 import type { TimeOfDayMode, WeatherKind } from '../world/weatherSystem';
 import type { StationMeta, TimetableResponse } from '../../types';
+import { MobileHud } from './MobileHud';
 import { SatelliteMap, type MapPoint } from './SatelliteMap';
 import './hud.css';
 
@@ -65,6 +67,7 @@ export interface SimulatorHudProps {
   platformOf: (code: string) => number;
   cameraMode: CameraMode;
   cameraState?: CameraControlState;
+  fullscreen?: FullscreenController;
   rake: 'WAP7' | 'VANDE';
   weather: WeatherKind;
   timeOfDay: TimeOfDayMode;
@@ -149,7 +152,7 @@ export function RouteMapPanel({ hud, timetable, stations, open, onClose, fold, o
   );
 }
 
-function SettingsPopover({ hud, muted, rake, weather, timeOfDay, actions, onClose }: { hud: SimulationState; muted: boolean; rake: 'WAP7' | 'VANDE'; weather: WeatherKind; timeOfDay: TimeOfDayMode; actions: HudActions; onClose: () => void }) {
+function SettingsPopover({ hud, muted, rake, weather, timeOfDay, fullscreen, actions, onClose }: { hud: SimulationState; muted: boolean; rake: 'WAP7' | 'VANDE'; weather: WeatherKind; timeOfDay: TimeOfDayMode; fullscreen?: FullscreenController; actions: HudActions; onClose: () => void }) {
   const modes: Array<[DriveMode, string]> = [['FAST', 'Fast'], ['NORMAL', 'Normal'], ['SLOW', 'Slow'], ['CRUISE', 'Cruise']];
   const weathers: Array<[WeatherKind, string]> = [
     ['SUNNY', 'Sunny'],
@@ -218,6 +221,12 @@ function SettingsPopover({ hud, muted, rake, weather, timeOfDay, actions, onClos
       <button type="button" className="sim-pop-row" onClick={actions.toggleMute} title="Toggle audio mute"><Icon name={muted ? 'mute' : 'volume'} size={18} /> Audio: {muted ? 'Off' : 'On'}</button>
       <button type="button" className="sim-pop-row" onClick={actions.switchRake} title="Switch train rake (T)"><Icon name="train" size={18} /> Rake: {rake === 'VANDE' ? 'Vande Bharat' : 'WAP-7'} <kbd>T</kbd></button>
       <button type="button" className="sim-pop-row" onClick={actions.resetView} title="Reset camera view (Z)"><Icon name="reset" size={18} /> Reset View <kbd>Z</kbd></button>
+      {fullscreen && (
+        <button type="button" className="sim-pop-row" onClick={() => void fullscreen.toggleFullscreen()} title="Toggle browser fullscreen">
+          <Icon name={fullscreen.isFullscreen ? 'minimize' : 'maximize'} size={18} />
+          {fullscreen.isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+        </button>
+      )}
       <button type="button" className="sim-primary" onClick={actions.finish} title="End and save journey"><Icon name="check" size={18} /> End &amp; Save</button>
       <div className="sim-pop-help">W/S: Throttle · X: Brake · Space: E-Brake · R/F/V: Dir · E: Doors · H: Horn · L: Lights · K: Stop · M: Map</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px', paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.12)' }}>
@@ -511,7 +520,28 @@ function PassengerPanel({
   );
 }
 
+function useIsMobileLayout(): boolean {
+  const query = '(max-width: 960px), (max-height: 540px) and (pointer: coarse)';
+  const [mobile, setMobile] = useState<boolean>(() =>
+    typeof window !== 'undefined' && Boolean(window.matchMedia?.(query).matches),
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia(query);
+    const update = () => setMobile(mq.matches);
+    update();
+    mq.addEventListener?.('change', update);
+    window.addEventListener('resize', update);
+    return () => {
+      mq.removeEventListener?.('change', update);
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+  return mobile;
+}
+
 export function SimulatorHud(p: SimulatorHudProps) {
+  const isMobile = useIsMobileLayout();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -633,6 +663,24 @@ export function SimulatorHud(p: SimulatorHudProps) {
   const brk = Math.round(hud.serviceBrake * 100);
   const hide = p.panelsHidden;
 
+  if (isMobile) {
+    return (
+      <MobileHud
+        hud={hud}
+        timetable={timetable}
+        stations={stations}
+        platformOf={p.platformOf}
+        cameraMode={p.cameraMode}
+        cameraState={p.cameraState}
+        rake={p.rake}
+        muted={p.muted}
+        walkHint={p.walkHint}
+        fullscreen={p.fullscreen}
+        actions={actions}
+      />
+    );
+  }
+
   return (
     <div className={`sim-hud rf-hud ${headerHidden ? 'header-hidden' : ''}`}>
       {headerHidden && (
@@ -706,7 +754,7 @@ export function SimulatorHud(p: SimulatorHudProps) {
         </header>
 
         {controlsOpen && <ControlsPopover p={p} onClose={() => setControlsOpen(false)} />}
-        {settingsOpen && <SettingsPopover hud={hud} muted={p.muted} rake={p.rake} weather={p.weather} timeOfDay={p.timeOfDay} actions={actions} onClose={() => setSettingsOpen(false)} />}
+        {settingsOpen && <SettingsPopover hud={hud} muted={p.muted} rake={p.rake} weather={p.weather} timeOfDay={p.timeOfDay} fullscreen={p.fullscreen} actions={actions} onClose={() => setSettingsOpen(false)} />}
         {paxOpen && <PassengerPanel hud={hud} onClose={() => setPaxOpen(false)} />}
         {cameraOpen && (
           <div className="sim-pop rf-pop rf-cam-pop" role="dialog" aria-label="Camera & Inspection Studio">

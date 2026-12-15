@@ -8,7 +8,7 @@ export type IconName =
   | 'train' | 'clock' | 'eye' | 'eyeOff' | 'pin' | 'gamepad' | 'gauge' | 'users'
   | 'power' | 'swap' | 'search' | 'sun' | 'cloudRain'
   | 'star' | 'crown' | 'gift' | 'award' | 'lock' | 'user'
-  | 'move' | 'zoomIn' | 'zoomOut' | 'compass';
+  | 'move' | 'zoomIn' | 'zoomOut' | 'compass' | 'maximize' | 'minimize' | 'route';
 
 const P: Record<IconName, ReactNode> = {
   throttle: (<><path d="M9 19v-7" /><rect x="6" y="5" width="12" height="5" rx="2" /><path d="M5 19h8" /></>),
@@ -71,6 +71,9 @@ const P: Record<IconName, ReactNode> = {
   zoomIn: (<><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2M11 8v6M8 11h6" /></>),
   zoomOut: (<><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2M8 11h6" /></>),
   compass: (<><circle cx="12" cy="12" r="9" /><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5" /></>),
+  maximize: (<><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" /></>),
+  minimize: (<><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" /></>),
+  route: (<><circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="6" r="2.5" /><path d="M8.5 18H13a3 3 0 0 0 3-3V9a3 3 0 0 1 3-3" /></>),
 };
 
 export function IndianRailwayCrest({ size = 34 }: { size?: number }) {

@@ -1118,7 +1118,7 @@ export function buildStation(): StationRig {
     }
   }, [16, 180]));
   const yardApron = mesh(
-    new THREE.PlaneGeometry(42, 620),
+    new THREE.PlaneGeometry(42, 860),
     new THREE.MeshStandardMaterial({ map: yardGravelTex, roughness: 0.96 }),
     6.0, 0.018, 105,
   );
@@ -1139,7 +1139,15 @@ export function buildStation(): StationRig {
   const slGeo = track(new THREE.BoxGeometry(2.6, 0.12, 0.26));
   const slMat = std(0x6b645d, 0.9);
 
-  function makeYardTrack(x: number, mergeFromX: number, zStartTurnout: number, zMergeMain: number, zEndStraight: number, zExitEnd: number, includeCrossover: boolean) {
+  function makeYardTrack(
+    x: number,
+    mergeFromX: number,
+    zStartTurnout: number,
+    zMergeMain: number,
+    zEndStraight: number,
+    zExitEnd: number,
+    crossovers?: { outZ1: number; outZ2: number; inZ1: number; inZ2: number },
+  ) {
     const tg = new THREE.Group();
     const addStraightTrack = (tx: number, zs: number, ze: number) => {
       const segLen = ze - zs;
@@ -1185,6 +1193,8 @@ export function buildStation(): StationRig {
         for (const o of [-0.84, 0.84]) {
           segGrp.add(mesh(new THREE.BoxGeometry(0.1, 0.16, segLen + 0.25), railMat, o, 0.22, 0));
         }
+        // Overhead 25kV contact wire following turnout/crossover curve continuously
+        segGrp.add(mesh(new THREE.BoxGeometry(0.045, 0.045, segLen + 0.25), std(0x1e293b), 0, 5.42, 0));
         cg.add(segGrp);
 
         // Two tangent-aligned sleepers per curved sub-segment
@@ -1219,9 +1229,9 @@ export function buildStation(): StationRig {
     // Clean departure turnout merging back into mainline/inner-loop
     addTurnoutConnector(x, zEndStraight, mergeFromX, zExitEnd);
 
-    if (includeCrossover) {
-      addTurnoutConnector(0, -245, 6.5, -195);
-      addTurnoutConnector(6.5, 415, 0, 465);
+    if (crossovers) {
+      addTurnoutConnector(0, crossovers.outZ2, 6.5, crossovers.outZ1);
+      addTurnoutConnector(6.5, crossovers.inZ1, 0, crossovers.inZ2);
     }
 
     // Overhead contact wire
@@ -1231,12 +1241,12 @@ export function buildStation(): StationRig {
   }
 
   const yardTracks = [
-    // West Loop (-12.0) merges into UP Center Mainline (0) at -195 and 410
-    makeYardTrack(YARD_TRACK_X[0], 0, -100, -195, 320, 415, true),
-    // East Loop 1 (+17.2) merges into DN Center Mainline (6.5) at -195 and 415
-    makeYardTrack(YARD_TRACK_X[1], 6.5, -100, -195, 320, 415, false),
-    // East Loop 2 (+23.8) merges into East Loop 1 (+17.2) inside straight throat at -120 and 340
-    makeYardTrack(YARD_TRACK_X[2], 6.5, -155, -270, 365, 480, false),
+    // West Loop (-12.0 / PF 1) merges into UP Center Mainline (0) at -195 and 415
+    makeYardTrack(YARD_TRACK_X[0], 0, -100, -195, 320, 415),
+    // East Loop 1 (+17.2 / PF 4) merges into DN Mainline (6.5) at -195/415 + UP<->DN crossovers (-245..-195 & 415..465 for PF 3/4)
+    makeYardTrack(YARD_TRACK_X[1], 6.5, -100, -195, 320, 415, { outZ1: -195, outZ2: -245, inZ1: 415, inZ2: 465 }),
+    // East Loop 2 (+23.8 / PF 5) merges into DN Mainline (6.5) at -270/480 + UP<->DN crossovers (-320..-270 & 480..530 for PF 5)
+    makeYardTrack(YARD_TRACK_X[2], 6.5, -155, -270, 365, 480, { outZ1: -270, outZ2: -320, inZ1: 480, inZ2: 530 }),
   ];
 
   // Multi-track OHE steel portal gantries spanning across West Loop (-12), Center Mainlines (0, 6.5), and East Loops (17.2, 23.8)

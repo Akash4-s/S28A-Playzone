@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { apiClient } from './apiBridge';
 import { TrainAudioEngine } from './audio';
+import { useFullscreen } from './useFullscreen';
 import { Icon, type IconName } from './icons';
 import { SimulatorHud, TIME_SCALES, type HudActions, type YardTrainMarker } from './hud/SimulatorHud';
 import { buildCabInterior } from './cabBuilder';
@@ -116,7 +117,9 @@ export function GameCanvas({
   onExitToMenu,
   onJourneyCompleted,
 }: GameCanvasProps) {
+  const viewportRef = useRef<HTMLDivElement | null>(null);
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const fullscreen = useFullscreen(viewportRef);
   const engineRef = useRef<TrainSimulatorEngine | null>(null);
   const audioRef = useRef<TrainAudioEngine | null>(null);
   const cameraModeRef = useRef<CameraMode>('CHASE');
@@ -1226,13 +1229,23 @@ export function GameCanvas({
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
 
+    // Prevent accidental body pull-to-refresh or page scrolling during active gameplay
+    document.documentElement.classList.add('irts-playing-lock');
+
     const onResize = () => {
       if (!container) return;
-      camera.aspect = container.clientWidth / Math.max(1, container.clientHeight);
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality === 'HIGH' ? 2 : quality === 'MEDIUM' ? 1.5 : 1.1));
+      renderer.setSize(w, h);
     };
+    const ro = new ResizeObserver(onResize);
+    ro.observe(container);
     window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    window.visualViewport?.addEventListener('resize', onResize);
 
     // Simulation + render loop
     let lastTime = performance.now();
@@ -1976,9 +1989,13 @@ export function GameCanvas({
 
     return () => {
       cancelAnimationFrame(animId);
+      document.documentElement.classList.remove('irts-playing-lock');
+      ro.disconnect();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+      window.visualViewport?.removeEventListener('resize', onResize);
       disposed = true;
       dom.removeEventListener('contextmenu', onContextMenu);
       dom.removeEventListener('pointerdown', onPointerDown);
@@ -2005,6 +2022,11 @@ export function GameCanvas({
     };
   }, [formation, graph, onJourneyCompleted, quality, scenario, sessionId, stations, timetable]);
 
+  useEffect(() => {
+    if (fullscreen.fullscreenNotice) {
+      pushToast(fullscreen.fullscreenNotice, 'info', 'maximize', 'fs-notice');
+    }
+  }, [fullscreen.fullscreenNotice, pushToast]);
   const speedLevel = (hud?.speedKmh ?? 0) > HIGH_SPEED_CRITICAL_KMH ? 2 : (hud?.speedKmh ?? 0) > HIGH_SPEED_WARN_KMH ? 1 : 0;
   useEffect(() => {
     if (speedLevel === 1) pushToast(`High speed! Over ${HIGH_SPEED_WARN_KMH} km/h`, 'warn', 'alert', 'highspeed');
@@ -2139,7 +2161,7 @@ export function GameCanvas({
   };
 
   return (
-    <div className="game-viewport">
+    <div ref={viewportRef} className={`game-viewport ${fullscreen.isFullscreen || fullscreen.immersiveMode ? 'is-fullscreen' : ''}`}>
       <div ref={mountRef} className="three-canvas-host" />
 
       <div className="toast-stack" aria-live="polite">
@@ -2159,6 +2181,7 @@ export function GameCanvas({
           }}
           cameraMode={cameraMode}
           cameraState={camState}
+          fullscreen={fullscreen}
           rake={rake}
           weather={weatherKind}
           timeOfDay={timeOfDay}
