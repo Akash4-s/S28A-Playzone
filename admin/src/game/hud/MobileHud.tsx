@@ -69,6 +69,7 @@ export function MobileHud({
   actions,
 }: MobileHudProps) {
   const [headerHidden, setHeaderHidden] = useState(false);
+  const [infoMenuOpen, setInfoMenuOpen] = useState(false);
   const [drawer, setDrawer] = useState<InfoDrawerKind>('NONE');
   const [camOpen, setCamOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -76,7 +77,19 @@ export function MobileHud({
 
   const toggleDrawer = (kind: InfoDrawerKind) => {
     setSettingsOpen(false);
+    setCamOpen(false);
     setDrawer((cur) => (cur === kind ? 'NONE' : kind));
+  };
+
+  const toggleInfoMenu = () => {
+    setSettingsOpen(false);
+    setCamOpen(false);
+    setInfoMenuOpen((open) => {
+      if (open && drawer !== 'SIGNAL') {
+        setDrawer('NONE');
+      }
+      return !open;
+    });
   };
 
   const stops = timetable.stops;
@@ -226,6 +239,7 @@ export function MobileHud({
             onClick={() => {
               setSettingsOpen((v) => !v);
               setDrawer('NONE');
+              setInfoMenuOpen(false);
               setCamOpen(false);
             }}
             aria-label="Settings"
@@ -336,23 +350,25 @@ export function MobileHud({
         </div>
       )}
 
-      {/* 3. LEFT COLLAPSIBLE INFORMATION RAIL (Default Compact, Expand 1 at a time) */}
+      {/* 3. MIDDLE STAGE: CLEAN 3D VIEW (INFO MENU & DRAWER ONLY ON CLICK) + RIGHT ZOOM RAIL */}
       <div className="mh-mid-stage">
         <div className="mh-left-area">
-          <div className="mh-info-rail" role="tablist" aria-label="Train Telemetry Panels">
-            <button type="button" className={drawer === 'TRAIN' ? 'on' : ''} onClick={() => toggleDrawer('TRAIN')}>
-              <Icon name="train" size={14} /><span>Train</span><Icon name="chevronRight" size={12} />
-            </button>
-            <button type="button" className={drawer === 'GEO' ? 'on' : ''} onClick={() => toggleDrawer('GEO')}>
-              <Icon name="pin" size={14} /><span>Location</span><Icon name="chevronRight" size={12} />
-            </button>
-            <button type="button" className={drawer === 'ROUTE' ? 'on' : ''} onClick={() => toggleDrawer('ROUTE')}>
-              <Icon name="route" size={14} /><span>Route</span><Icon name="chevronRight" size={12} />
-            </button>
-            <button type="button" className={drawer === 'PAX' ? 'on' : ''} onClick={() => toggleDrawer('PAX')}>
-              <Icon name="users" size={14} /><span>Pax</span><Icon name="chevronRight" size={12} />
-            </button>
-          </div>
+          {infoMenuOpen && (
+            <div className="mh-info-rail" role="menu" aria-label="Train Telemetry Menu">
+              <button type="button" role="menuitem" className={drawer === 'TRAIN' ? 'on' : ''} onClick={() => toggleDrawer('TRAIN')}>
+                <Icon name="train" size={14} /><span>Train</span><Icon name="chevronRight" size={12} />
+              </button>
+              <button type="button" role="menuitem" className={drawer === 'GEO' ? 'on' : ''} onClick={() => toggleDrawer('GEO')}>
+                <Icon name="pin" size={14} /><span>Location</span><Icon name="chevronRight" size={12} />
+              </button>
+              <button type="button" role="menuitem" className={drawer === 'ROUTE' ? 'on' : ''} onClick={() => toggleDrawer('ROUTE')}>
+                <Icon name="route" size={14} /><span>Route</span><Icon name="chevronRight" size={12} />
+              </button>
+              <button type="button" role="menuitem" className={drawer === 'PAX' ? 'on' : ''} onClick={() => toggleDrawer('PAX')}>
+                <Icon name="users" size={14} /><span>Pax</span><Icon name="chevronRight" size={12} />
+              </button>
+            </div>
+          )}
 
           {drawer !== 'NONE' && (
             <div className="mh-drawer" role="dialog" aria-label="Telemetry Detail">
@@ -585,7 +601,17 @@ export function MobileHud({
             <button type="button" className={`eb ${hud.emergencyBrake ? 'on' : ''}`} onClick={actions.toggleEBrake} aria-label="Emergency Brake" title="E-Brake">
               <Icon name="ebrake" size={18} />
             </button>
-            <button type="button" className={camOpen ? 'on' : ''} onClick={() => setCamOpen((v) => !v)} aria-label="Camera Controls" title="Camera">
+            <button
+              type="button"
+              className={camOpen ? 'on' : ''}
+              onClick={() => {
+                setInfoMenuOpen(false);
+                setSettingsOpen(false);
+                setCamOpen((v) => !v);
+              }}
+              aria-label="Camera Controls"
+              title="Camera"
+            >
               <Icon name="camera" size={18} />
             </button>
           </div>
@@ -593,14 +619,33 @@ export function MobileHud({
 
         {/* Bottom Utility Footer Strip */}
         <footer className="mh-foot">
-          <button type="button" className={`mh-foot-btn ${camOpen ? 'on' : ''}`} onClick={() => setCamOpen((v) => !v)}>
+          <button
+            type="button"
+            className={`mh-foot-btn ${camOpen ? 'on' : ''}`}
+            onClick={() => {
+              setInfoMenuOpen(false);
+              setSettingsOpen(false);
+              setCamOpen((v) => !v);
+            }}
+          >
             <Icon name="camera" size={14} />
             <span>{CAMERA_MODE_LIST.find((c) => c.mode === cameraState?.mode)?.short ?? 'Cam'}</span>
             <Icon name={camOpen ? 'chevDown' : 'chevUp'} size={12} />
           </button>
           <button type="button" className={`mh-foot-btn ${fullscreen?.isFullscreen ? 'on' : ''}`} onClick={() => void fullscreen?.toggleFullscreen()}>
             <Icon name={fullscreen?.isFullscreen ? 'minimize' : 'maximize'} size={14} />
-            <span>{fullscreen?.isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}</span>
+            <span>{fullscreen?.isFullscreen ? 'Exit Full' : 'Fullscreen'}</span>
+          </button>
+          <button
+            type="button"
+            className={`mh-foot-btn ${infoMenuOpen || (drawer !== 'NONE' && drawer !== 'SIGNAL') ? 'on' : ''}`}
+            onClick={toggleInfoMenu}
+            aria-expanded={infoMenuOpen}
+            aria-label="Train, Location, Route and Passenger info"
+          >
+            <Icon name="info" size={14} />
+            <span>Info</span>
+            <Icon name={infoMenuOpen ? 'chevDown' : 'chevUp'} size={12} />
           </button>
           <span className="mh-credit">Developed by AK</span>
         </footer>
