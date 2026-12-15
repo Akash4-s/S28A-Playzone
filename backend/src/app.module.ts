@@ -3,6 +3,8 @@ import { AdminController } from './admin/admin.controller';
 import { AdminService } from './admin/admin.service';
 import { AssetsController } from './assets/assets.controller';
 import { AssetsService } from './assets/assets.service';
+import { CareerController } from './career/career.controller';
+import { CareerService } from './career/career.service';
 import { IndiaController } from './india/india.controller';
 import { IndiaService } from './india/india.service';
 import { RoutesController } from './routes/routes.controller';
@@ -22,6 +24,7 @@ import { TrainsService } from './trains/trains.service';
     SessionsController,
     AdminController,
     IndiaController,
+    CareerController,
   ],
   providers: [
     DataStoreService,
@@ -32,6 +35,7 @@ import { TrainsService } from './trains/trains.service';
     SessionsService,
     AdminService,
     IndiaService,
+    CareerService,
   ],
 })
 export class AppModule {}

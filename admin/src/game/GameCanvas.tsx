@@ -9,6 +9,14 @@ import { buildCabInterior } from './cabBuilder';
 import { buildStation } from './stationBuilder';
 import { buildLhbGeneratorCarMesh, buildRealCoachMesh, buildRealWap7Mesh, buildWap4Mesh, buildWdp4dMesh, liveryFor, loadBlenderIRModels, loadVandeModels, type CoachLivery } from './trainModels';
 import { buildScenery, makeGroundMaterial, makeSky } from './sceneryBuilder';
+import {
+  CAMERA_MODE_LIST,
+  clampCameraBounds,
+  resolveInspectHit,
+  tagInspectPart,
+  type CameraControlState,
+  type InspectPartMeta,
+} from './cameraController';
 import { buildCorridorWorldPlan, biomeForChunkIndex } from './world/routeWorldData';
 import { buildCorridorWorldSystem } from './world/corridorWorldSystem';
 import { buildRoadTrafficSystem } from './world/roadTrafficSystem';
@@ -34,6 +42,7 @@ import type {
   TimetableResponse,
   TrainFormationResponse,
 } from '../types';
+import type { PassengerHudSnapshot } from './world/passengerSimulation';
 
 export interface InitialCabControls {
   throttle: number;
@@ -55,7 +64,7 @@ interface GameCanvasProps {
   quality: 'HIGH' | 'MEDIUM' | 'LOW';
   initialControls?: InitialCabControls;
   onExitToMenu: () => void;
-  onJourneyCompleted: (result: GameResultRecord) => void;
+  onJourneyCompleted: (result: GameResultRecord, passengerSummary?: PassengerHudSnapshot) => void;
 }
 
 type ToastKind = 'info' | 'success' | 'warn' | 'danger';
@@ -132,6 +141,24 @@ export function GameCanvas({
 
   const [hud, setHud] = useState<SimulationState | null>(null);
   const [cameraMode, setCameraMode] = useState<CameraMode>('CHASE');
+  const [camState, setCamState] = useState<CameraControlState>({
+    mode: 'CHASE',
+    inspectMode: false,
+    panTool: false,
+    zoomPct: 100,
+    coachIdx: 0,
+    coachCount: 9,
+    coachTitle: 'Locomotive WAP-7',
+    inspectedPart: null,
+  });
+  const inspectModeRef = useRef(false);
+  const panToolRef = useRef(false);
+  const setCameraModeRef = useRef<(m: CameraMode) => void>(() => {});
+  const zoomByRef = useRef<(factor: number) => void>(() => {});
+  const stepCoachRef = useRef<(delta: number) => void>(() => {});
+  const toggleInspectRef = useRef<() => void>(() => {});
+  const togglePanToolRef = useRef<() => void>(() => {});
+  const clearInspectRef = useRef<() => void>(() => {});
   const [walkHint, setWalkHint] = useState<string | null>(null);
   const [yardTrains, setYardTrains] = useState<YardTrainMarker[]>([]);
   const [rake, setRake] = useState<'WAP7' | 'VANDE'>('WAP7');
@@ -163,6 +190,7 @@ export function GameCanvas({
       formation,
       scenario.startTime,
       scenario.simulatedAiTrafficCount,
+      stations,
     );
     if (initialControls) {
       engine.setReverser(initialControls.reverser);
@@ -199,8 +227,8 @@ export function GameCanvas({
       1600,
     );
 
-    const renderer = new THREE.WebGLRenderer({ antialias: quality !== 'LOW' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality === 'HIGH' ? 2 : 1.25));
+    const renderer = new THREE.WebGLRenderer({ antialias: quality !== 'LOW', powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality === 'HIGH' ? 2 : quality === 'MEDIUM' ? 1.5 : 1.1));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.04;
@@ -209,18 +237,19 @@ export function GameCanvas({
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
-    scene.environmentIntensity = 0.72;
+    scene.environmentIntensity = quality === 'HIGH' ? 0.78 : quality === 'MEDIUM' ? 0.64 : 0.45;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    // Lighting with real sun shadows + balanced sky fill
+    // Lighting with real sun shadows + balanced sky fill (adaptive shadow resolution)
     const hemi = new THREE.HemisphereLight(0xdbeafe, 0x3b442b, isRain ? 0.55 : 0.72);
     scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xfff5e4, isRain ? 0.85 : 2.55);
     sun.position.copy(sky.sunDirection).multiplyScalar(180);
     if (quality !== 'LOW') {
+      const shadowRes = quality === 'HIGH' ? 2048 : 1024;
       sun.castShadow = true;
-      sun.shadow.mapSize.set(2048, 2048);
+      sun.shadow.mapSize.set(shadowRes, shadowRes);
       sun.shadow.camera.near = 20;
       sun.shadow.camera.far = 420;
       sun.shadow.camera.left = -95;
@@ -401,6 +430,15 @@ export function GameCanvas({
       return g;
     };
     const extDriver = makeExternalDriver();
+    tagInspectPart(extDriver, {
+      id: 'ext_loco_pilot',
+      name: 'Seated Indian Loco Pilot',
+      category: 'CABIN',
+      description: 'Chief Loco Pilot in blue uniform & hi-vis vest operating right-hand driving desk.',
+      focusRadius: 2.2,
+      focusDir: [0.55, 0.25, -0.8],
+      coachIdx: 0,
+    });
     playerLoco.add(extDriver);
 
     const playerWheelMeshes: THREE.Mesh[] = [];
@@ -424,21 +462,46 @@ export function GameCanvas({
     const cabRig = buildCabInterior();
     scene.add(cabRig.group);
 
-    const playerCoachSlots: Array<{ wrapper: THREE.Group; isGuard: boolean; z: number }> = [];
+    const paxSeatGeo = new THREE.CylinderGeometry(0.16, 0.2, 0.56, 6);
+    const paxSeatMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 });
+    const paxSeatColors = [new THREE.Color(0x60a5fa), new THREE.Color(0xfbbf24), new THREE.Color(0xf87171), new THREE.Color(0x34d399), new THREE.Color(0xe2e8f0)];
+    const paxSeatMtx = new THREE.Matrix4();
+    const SEATS_PER_COACH_VIS = 14;
+    const playerCoachSlots: Array<{ wrapper: THREE.Group; isGuard: boolean; z: number; vehicleIdx: number; paxMesh?: THREE.InstancedMesh }> = [];
     let coachZ = 22.8;
     for (let i = 1; i < Math.min(formation.vehicles.length, 9); i++) {
       const role = formation.vehicles[i].role;
       const isGuard = role.includes('GUARD');
+      const isPantry = role.includes('PANTRY');
       const wrapper = new THREE.Group();
+      const roleTitle = isGuard ? `EOG / Guard Van` : isPantry ? `Pantry Car` : `${role.replace(/_/g, ' ')}`;
+      wrapper.userData.inspectCoachIdx = i;
+      wrapper.userData.inspectCoachTitle = `C${i} · ${roleTitle}`;
       const coach = isGuard
         ? buildLhbGeneratorCarMesh()
         : buildRealCoachMesh(role.includes('AC') ? 'LHB_RED' : playerLv.coach);
       wrapper.add(coach);
+      let paxMesh: THREE.InstancedMesh | undefined;
+      if (!isGuard && !isPantry) {
+        paxMesh = new THREE.InstancedMesh(paxSeatGeo, paxSeatMat, SEATS_PER_COACH_VIS);
+        for (let s = 0; s < SEATS_PER_COACH_VIS; s++) {
+          const sx = s % 2 === 0 ? -0.95 : 0.95;
+          const sz = -8.4 + Math.floor(s / 2) * 2.75;
+          paxSeatMtx.makeTranslation(sx, 2.02, sz);
+          paxMesh.setMatrixAt(s, paxSeatMtx);
+          paxMesh.setColorAt(s, paxSeatColors[(i + s) % paxSeatColors.length]);
+        }
+        paxMesh.instanceMatrix.needsUpdate = true;
+        if (paxMesh.instanceColor) paxMesh.instanceColor.needsUpdate = true;
+        paxMesh.count = 0;
+        wrapper.add(paxMesh);
+      }
       wrapper.position.z = coachZ;
       trainGroup.add(wrapper);
-      playerCoachSlots.push({ wrapper, isGuard, z: coachZ });
+      playerCoachSlots.push({ wrapper, isGuard, z: coachZ, vehicleIdx: i, paxMesh });
       coachZ += 23.4;
     }
+    let lastPaxVisualStamp = -1;
     scene.add(trainGroup);
     collectWheelMeshes();
 
@@ -490,6 +553,31 @@ export function GameCanvas({
       vbCars.push({ obj: tail, z: z - 0.4, rev: true });
       vbGroup.traverse((o) => {
         if (/_Door_[LR]\d+(_Glass)?$/.test(o.name)) doorMeshes.push(o);
+      });
+      head.userData.inspectCoachIdx = 0;
+      head.userData.inspectCoachTitle = 'Vande Bharat Driving Cab (DTC)';
+      tagInspectPart(head, {
+        id: 'vb_head_car',
+        name: 'Vande Bharat Aerodynamic Driving Car',
+        category: 'LOCOMOTIVE',
+        description: 'Self-propelled semi-high-speed Train 18 aerodynamic cab with sealed gangways & LED DRL.',
+        focusRadius: 11.5,
+        focusDir: [0.68, 0.25, -0.68],
+        coachIdx: 0,
+      });
+      vbCars.forEach((vc, idx) => {
+        if (idx === 0) return;
+        vc.obj.userData.inspectCoachIdx = idx;
+        vc.obj.userData.inspectCoachTitle = idx === vbCars.length - 1 ? 'Rear Driving Car (DTC)' : `Vande Coach C${idx}`;
+        tagInspectPart(vc.obj, {
+          id: `vb_car_${idx}`,
+          name: vc.obj.userData.inspectCoachTitle as string,
+          category: 'COACH',
+          description: 'Underslung 3-phase IGBT propulsion trailer coach with automatic plug doors & panorama windows.',
+          focusRadius: 12.0,
+          focusDir: [0.88, 0.24, -0.4],
+          coachIdx: idx,
+        });
       });
       vbReady = true;
       vbModels = vb;
@@ -708,12 +796,55 @@ export function GameCanvas({
     rainPoints.visible = isRain;
     scene.add(rainPoints);
 
-    // Orbit / look-around + on-foot Walk state
-    const orbit = { yaw: 0, pitch: 0, zoom: 1 };
+    // Advanced 8-mode camera orbit, zoom, pan, raycast part inspection & walk state
+    const orbit = { yaw: 0, pitch: 0, zoom: 1, panX: 0, panY: 0, panZ: 0 };
     const walk = { x: -2.7, y: 2.75, z: 1.5, yaw: 0.35, pitch: 0 };
     const camPos = new THREE.Vector3();
     const camTgt = new THREE.Vector3();
+    const _focusBox = new THREE.Box3();
+    const _focusCenter = new THREE.Vector3();
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
     let camInit = false;
+    let coachIdx = 0;
+    let focusedObj: THREE.Object3D | null = null;
+    let focusedMeta: InspectPartMeta | null = null;
+    const selectionHighlight = new THREE.BoxHelper(new THREE.Object3D(), 0x38bdf8);
+    selectionHighlight.visible = false;
+    selectionHighlight.raycast = () => {};
+    scene.add(selectionHighlight);
+
+    const coachLabelFor = (idx: number): string => {
+      if (rakeRef.current === 'VANDE' && vbCars[idx]) {
+        return (vbCars[idx].obj.userData?.inspectCoachTitle as string) || (idx === 0 ? 'Vande Bharat Cab' : `Coach C${idx}`);
+      }
+      if (idx <= 0) return 'Locomotive WAP-7';
+      return (playerCoachSlots[idx - 1]?.wrapper.userData?.inspectCoachTitle as string) || `Coach C${idx}`;
+    };
+
+    const syncCamUi = () => {
+      const vbOn = rakeRef.current === 'VANDE' && vbReady;
+      const totalCars = vbOn ? vbCars.length : 1 + playerCoachSlots.length;
+      setCamState({
+        mode: cameraModeRef.current,
+        inspectMode: inspectModeRef.current,
+        panTool: panToolRef.current,
+        zoomPct: Math.round((1 / orbit.zoom) * 100),
+        coachIdx,
+        coachCount: Math.max(1, totalCars),
+        coachTitle: coachLabelFor(coachIdx),
+        inspectedPart: focusedMeta
+          ? {
+              id: focusedMeta.id,
+              name: focusedMeta.name,
+              category: focusedMeta.category,
+              description: focusedMeta.description,
+              coachIdx: focusedMeta.coachIdx,
+              coachTitle: focusedMeta.coachTitle,
+            }
+          : null,
+      });
+    };
 
     toggleWalkRef.current = () => {
       if (cameraModeRef.current === 'WALK') {
@@ -766,11 +897,86 @@ export function GameCanvas({
       const cur = Math.max(0, TIME_SCALES.indexOf(engine.state.timeScale));
       setTimeScaleRef.current(TIME_SCALES[(cur + dir + TIME_SCALES.length) % TIME_SCALES.length]);
     };
+    const clearInspection = (quiet = false) => {
+      focusedObj = null;
+      focusedMeta = null;
+      selectionHighlight.visible = false;
+      syncCamUi();
+      if (!quiet) notifyRef.current('Cleared component focus', 'info', 'reset', 'inspect-clear');
+    };
+    clearInspectRef.current = () => clearInspection(false);
+
     const resetView = () => {
       orbit.yaw = 0; orbit.pitch = 0; orbit.zoom = 1;
-      notifyRef.current('View reset to default', 'info', 'reset', 'view-reset');
+      orbit.panX = 0; orbit.panY = 0; orbit.panZ = 0;
+      focusedObj = null;
+      focusedMeta = null;
+      selectionHighlight.visible = false;
+      syncCamUi();
+      notifyRef.current('Camera reset to default', 'info', 'reset', 'view-reset');
     };
     resetViewRef.current = resetView;
+
+    const applyCameraMode = (next: CameraMode, resetOrbit = true) => {
+      cameraModeRef.current = next;
+      if (resetOrbit) {
+        orbit.yaw = 0; orbit.pitch = 0; orbit.zoom = 1;
+        orbit.panX = 0; orbit.panY = 0; orbit.panZ = 0;
+        focusedObj = null;
+        focusedMeta = null;
+        selectionHighlight.visible = false;
+      }
+      setCameraMode(next);
+      setWalkHint(null);
+      syncCamUi();
+      const label = CAMERA_MODE_LIST.find((c) => c.mode === next)?.label ?? next;
+      notifyRef.current(`Camera: ${label}`, 'info', 'camera', 'camera');
+    };
+    setCameraModeRef.current = (m: CameraMode) => {
+      if (m === 'WALK') {
+        toggleWalkRef.current();
+        return;
+      }
+      applyCameraMode(m, true);
+    };
+
+    zoomByRef.current = (factor: number) => {
+      orbit.zoom = THREE.MathUtils.clamp(orbit.zoom * factor, 0.16, 3.8);
+      syncCamUi();
+    };
+
+    stepCoachRef.current = (delta: number) => {
+      const vbOn = rakeRef.current === 'VANDE' && vbReady;
+      const totalCars = Math.max(1, vbOn ? vbCars.length : 1 + playerCoachSlots.length);
+      coachIdx = (coachIdx + delta + totalCars) % totalCars;
+      focusedObj = null;
+      focusedMeta = null;
+      selectionHighlight.visible = false;
+      if (cameraModeRef.current !== 'COACH') {
+        applyCameraMode('COACH', false);
+      } else {
+        syncCamUi();
+      }
+      notifyRef.current(`Inspecting ${coachLabelFor(coachIdx)}`, 'info', 'train', 'coach-step');
+    };
+
+    toggleInspectRef.current = () => {
+      inspectModeRef.current = !inspectModeRef.current;
+      dom.style.cursor = inspectModeRef.current ? 'crosshair' : panToolRef.current ? 'move' : 'grab';
+      syncCamUi();
+      notifyRef.current(
+        inspectModeRef.current ? 'Inspection Mode ON — Click or double-click any train part' : 'Inspection Mode OFF',
+        'info',
+        'search',
+        'inspect-toggle',
+      );
+    };
+
+    togglePanToolRef.current = () => {
+      panToolRef.current = !panToolRef.current;
+      dom.style.cursor = panToolRef.current ? 'move' : inspectModeRef.current ? 'crosshair' : 'grab';
+      syncCamUi();
+    };
     const announce = () => {
       const msg = engine.state.statusMessage;
       const c = classifyMessage(msg);
@@ -784,13 +990,54 @@ export function GameCanvas({
     dom.style.touchAction = 'none';
     dom.style.cursor = 'grab';
     let dragging = false;
+    let isPanDrag = false;
+    let downX = 0;
+    let downY = 0;
     let lastX = 0;
     let lastY = 0;
+
+    const pickAndInspect = (clientX: number, clientY: number, focusCamera: boolean): boolean => {
+      const rect = dom.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return false;
+      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const targets: THREE.Object3D[] = [];
+      if (cabRig.group.visible) targets.push(cabRig.group);
+      if (trainGroup.visible) targets.push(trainGroup);
+      if (vbGroup.visible) targets.push(vbGroup);
+      const hits = raycaster.intersectObjects(targets, true);
+      for (const h of hits) {
+        const resolved = resolveInspectHit(h.object);
+        if (resolved) {
+          focusedObj = resolved.obj;
+          focusedMeta = resolved.meta;
+          selectionHighlight.setFromObject(resolved.obj);
+          selectionHighlight.visible = true;
+          if (focusCamera) {
+            const [fx, fy, fz] = resolved.meta.focusDir;
+            orbit.yaw = Math.atan2(fx, fz);
+            orbit.pitch = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(fy, -0.9, 0.9)), 0.08, 1.35);
+            orbit.zoom = 1;
+            orbit.panX = 0; orbit.panY = 0; orbit.panZ = 0;
+          }
+          if (resolved.meta.coachIdx !== undefined) coachIdx = resolved.meta.coachIdx;
+          syncCamUi();
+          notifyRef.current(`Inspecting: ${resolved.meta.name}`, 'info', 'search', 'inspect-hit');
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const onContextMenu = (e: MouseEvent) => e.preventDefault();
     const onPointerDown = (e: PointerEvent) => {
       dragging = true;
+      isPanDrag = e.button === 2 || e.button === 1 || e.shiftKey || panToolRef.current;
+      downX = e.clientX; downY = e.clientY;
       lastX = e.clientX; lastY = e.clientY;
       dom.setPointerCapture(e.pointerId);
-      dom.style.cursor = 'grabbing';
+      dom.style.cursor = isPanDrag ? 'move' : 'grabbing';
     };
     const onPointerMove = (e: PointerEvent) => {
       if (!dragging) return;
@@ -802,37 +1049,79 @@ export function GameCanvas({
         walk.pitch = Math.max(-1.1, Math.min(1.1, walk.pitch + dy * 0.004));
         return;
       }
+      if (isPanDrag && cameraModeRef.current !== 'CAB') {
+        const panScale = 0.028 * orbit.zoom;
+        const cosY = Math.cos(orbit.yaw);
+        const sinY = Math.sin(orbit.yaw);
+        orbit.panX = THREE.MathUtils.clamp(orbit.panX + (-dx * cosY) * panScale, -26, 26);
+        orbit.panZ = THREE.MathUtils.clamp(orbit.panZ + (dx * sinY) * panScale, -24, 210);
+        orbit.panY = THREE.MathUtils.clamp(orbit.panY + dy * panScale, -1.2, 16);
+        return;
+      }
       const sgn = cameraModeRef.current === 'CAB' ? 1 : -1;
-      orbit.yaw += sgn * dx * 0.005;
-      orbit.pitch = Math.max(-1.2, Math.min(1.3, orbit.pitch + dy * 0.004));
+      orbit.yaw += sgn * dx * 0.0055;
+      const minPitch = cameraModeRef.current === 'CAB' ? -1.1 : -0.35;
+      orbit.pitch = Math.max(minPitch, Math.min(1.38, orbit.pitch + dy * 0.0045));
     };
     const onPointerUp = (e: PointerEvent) => {
+      const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
       dragging = false;
-      dom.style.cursor = 'grab';
+      isPanDrag = false;
+      dom.style.cursor = inspectModeRef.current ? 'crosshair' : panToolRef.current ? 'move' : 'grab';
       if (dom.hasPointerCapture(e.pointerId)) dom.releasePointerCapture(e.pointerId);
+      if (dist < 6 && e.button === 0 && inspectModeRef.current) {
+        pickAndInspect(e.clientX, e.clientY, true);
+      }
     };
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      orbit.zoom = Math.max(0.25, Math.min(3, orbit.zoom * Math.exp(e.deltaY * 0.001)));
+      orbit.zoom = Math.max(0.16, Math.min(3.8, orbit.zoom * Math.exp(e.deltaY * 0.001)));
+      syncCamUi();
     };
-    const onDblClick = () => resetView();
+    const onDblClick = (e: MouseEvent) => {
+      if (cameraModeRef.current === 'WALK') {
+        resetView();
+        return;
+      }
+      if (!pickAndInspect(e.clientX, e.clientY, true)) {
+        resetView();
+      }
+    };
     let pinchStartDist = 0;
     let pinchStartZoom = 1;
+    let pinchMidX = 0;
+    let pinchMidY = 0;
     const touchDist = (e: TouchEvent) =>
       Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const touchMid = (e: TouchEvent): [number, number] => [
+      (e.touches[0].clientX + e.touches[1].clientX) * 0.5,
+      (e.touches[0].clientY + e.touches[1].clientY) * 0.5,
+    ];
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length === 2) {
         pinchStartDist = Math.max(1, touchDist(e));
         pinchStartZoom = orbit.zoom;
+        [pinchMidX, pinchMidY] = touchMid(e);
       }
     };
     const onTouchMove = (e: TouchEvent) => {
       if (e.touches.length === 2 && pinchStartDist > 0) {
         e.preventDefault();
         const scale = pinchStartDist / Math.max(1, touchDist(e));
-        orbit.zoom = Math.max(0.25, Math.min(3, pinchStartZoom * scale));
+        orbit.zoom = Math.max(0.16, Math.min(3.8, pinchStartZoom * scale));
+        const [mx, my] = touchMid(e);
+        const dx = mx - pinchMidX;
+        const dy = my - pinchMidY;
+        pinchMidX = mx; pinchMidY = my;
+        if (cameraModeRef.current !== 'CAB' && cameraModeRef.current !== 'WALK') {
+          const ps = 0.024 * orbit.zoom;
+          orbit.panX = THREE.MathUtils.clamp(orbit.panX - dx * ps * Math.cos(orbit.yaw), -26, 26);
+          orbit.panY = THREE.MathUtils.clamp(orbit.panY + dy * ps, -1.2, 16);
+        }
+        syncCamUi();
       }
     };
+    dom.addEventListener('contextmenu', onContextMenu);
     dom.addEventListener('pointerdown', onPointerDown);
     dom.addEventListener('pointermove', onPointerMove);
     dom.addEventListener('pointerup', onPointerUp);
@@ -873,14 +1162,16 @@ export function GameCanvas({
         notifyRef.current(engine.state.headlights ? 'Headlights ON' : 'Headlights OFF', 'info', 'light', 'lights');
       }
       if (code === 'KeyC' && !keysDown.has(code)) {
-        const order: CameraMode[] = ['CAB', 'CHASE', 'TRACKSIDE', 'DRONE'];
-        const curIdx = order.indexOf(cameraModeRef.current);
-        const next = order[(curIdx + 1 + order.length) % order.length];
-        cameraModeRef.current = next;
-        orbit.yaw = 0; orbit.pitch = 0; orbit.zoom = 1;
-        setCameraMode(next);
-        setWalkHint(null);
-        notifyRef.current(`Camera: ${next}`, 'info', 'camera', 'camera');
+        const cycleOrder: CameraMode[] = ['CAB', 'FRONT', 'SIDE', 'REAR', 'TOP', 'FREE', 'COACH', 'CHASE', 'TRACKSIDE', 'DRONE'];
+        const curIdx = cycleOrder.indexOf(cameraModeRef.current);
+        applyCameraMode(cycleOrder[(curIdx + 1 + cycleOrder.length) % cycleOrder.length], true);
+      }
+      if (code === 'KeyI' && !keysDown.has(code)) {
+        toggleInspectRef.current();
+      }
+      if (!e.shiftKey && ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'].includes(code) && !keysDown.has(code)) {
+        const idx = Number(code.slice(5)) - 1;
+        if (CAMERA_MODE_LIST[idx]) applyCameraMode(CAMERA_MODE_LIST[idx].mode, true);
       }
       if (code === 'KeyG' && !keysDown.has(code)) {
         toggleWalkRef.current();
@@ -1197,7 +1488,26 @@ export function GameCanvas({
         corridorState.tunnelFactor,
       );
       scenery.update(vd, frameDt, stationRelZ, weatherSys.darknessFactor, engine.state.distanceMeters);
-      if (stationGroup.visible) station.update(frameDt, engine.state.doorsOpen, weatherSys.darknessFactor);
+      if (stationGroup.visible) {
+        const ps = engine.state.passengers;
+        station.update(frameDt, engine.state.doorsOpen, weatherSys.darknessFactor, {
+          waitingRatio: Math.min(1, ps.waitingAtCurrentStation / Math.max(36, ps.totalCapacity * 0.14)),
+          phase: ps.exchangePhase,
+          hasAlighting: ps.plannedAlighting > ps.alightedHere,
+          hasBoarding: ps.waitingAtCurrentStation > 0,
+        });
+      }
+      // Update window-visible instanced seated coach silhouettes strictly when passenger counts change
+      const paxStamp = engine.state.passengers.totalBoarded + engine.state.passengers.totalAlighted;
+      if (paxStamp !== lastPaxVisualStamp) {
+        lastPaxVisualStamp = paxStamp;
+        for (const slot of playerCoachSlots) {
+          if (!slot.paxMesh) continue;
+          const cState = engine.state.passengers.coaches[slot.vehicleIdx];
+          const pct = cState?.occupancyPct ?? 0;
+          slot.paxMesh.count = Math.min(SEATS_PER_COACH_VIS, Math.round((pct / 100) * SEATS_PER_COACH_VIS));
+        }
+      }
       // Determine nearest river/canal center (relative Z) so highway vehicles smoothly traverse river vehicle bridges!
       const riverChunk = Math.floor(vd / 1000);
       const chunkBiome = biomeForChunkIndex(riverChunk, engine.state.distanceMeters / 1000).biome;
@@ -1280,6 +1590,11 @@ export function GameCanvas({
         weatherSys.weather === 'HEAVY_RAIN' ||
         weatherSys.weather === 'THUNDERSTORM';
       const totalRouteM = Math.max(1000, timetable.totalDistanceKm * 1000);
+      const rainLevel =
+        weatherSys.weather === 'THUNDERSTORM' ? 1.0 :
+        weatherSys.weather === 'HEAVY_RAIN' ? 0.92 :
+        weatherSys.weather === 'LIGHT_RAIN' ? 0.58 :
+        weatherSys.weather === 'FOG' || weatherSys.weather === 'DENSE_FOG' ? 0.14 : 0;
       cabRig.update({
         dt: pausedRef.current ? 0 : frameDt,
         speedKmh: engine.state.speedKmh,
@@ -1301,6 +1616,7 @@ export function GameCanvas({
         nextStopEta: nextStop?.arrival ?? nextStop?.departure ?? '--:--',
         nextStopDep: nextStop?.departure ?? nextStop?.arrival ?? '--:--',
         progressPct: Math.min(100, Math.max(0, (d / totalRouteM) * 100)),
+        rainLevel,
       });
       // Auto-illuminate locomotive beams inside tunnels so tunnel tracks & walls light up realistically
       vbHeadlight.intensity = engine.state.headlights || corridorState.tunnelFactor > 0.15 ? hlBoost : 0;
@@ -1406,7 +1722,7 @@ export function GameCanvas({
         attr.needsUpdate = true;
       }
 
-      // Camera: preset per mode + user orbit offset + on-foot WALK mode
+      // Camera: 8 professional modes + WALK + live raycast component focus & boundary clamping
       const mode = cameraModeRef.current;
       const wantPos = new THREE.Vector3();
       const wantTgt = new THREE.Vector3();
@@ -1417,23 +1733,21 @@ export function GameCanvas({
         const spd = 6.0 * frameDt;
         const sinY = Math.sin(walk.yaw);
         const cosY = Math.cos(walk.yaw);
-        // Forward is -sinY, -cosY; strafe right is cosY, -sinY
         walk.x = Math.max(-165, Math.min(160, walk.x + (-sinY * fwdInput + cosY * strInput) * spd));
         walk.z = Math.max(-160, Math.min(310, walk.z + (-cosY * fwdInput - sinY * strInput) * spd));
 
-        // Ground height lookup (inside train / platforms / FOB stairs / outside street)
         const sZ = stationGroup.visible ? stationGroup.position.z : 9999;
         const localZ = walk.z - sZ;
         let targetY = 1.75;
         if (Math.abs(walk.x - curTrainX) < 1.35 && walk.z > -10 && walk.z < 180) {
-          targetY = 3.05; // inside cab or coaches
+          targetY = 3.05;
         } else if (stationGroup.visible && Math.abs(localZ - 118) < 2.2 && walk.x > -17.4 && walk.x < 14.5) {
-          targetY = 8.95; // walking across Foot Overbridge!
+          targetY = 8.95;
         } else if (stationGroup.visible && ((Math.abs(walk.x + 5.25) < 1.8) || (Math.abs(walk.x - 11.85) < 1.8)) && Math.abs(localZ - 118) <= 15 && Math.abs(localZ - 118) >= 2.2) {
           const climb = 1 - (Math.abs(localZ - 118) - 2.2) / 12.8;
-          targetY = 2.75 + Math.max(0, Math.min(1, climb)) * 6.2; // climbing FOB stairs
+          targetY = 2.75 + Math.max(0, Math.min(1, climb)) * 6.2;
         } else if (stationGroup.visible && ((walk.x >= -9.0 && walk.x <= -1.55) || (walk.x >= 9.1 && walk.x <= 14.6)) && localZ >= -70 && localZ <= 290) {
-          targetY = 2.75; // Platform 1/2 or East Island Platform
+          targetY = 2.75;
         }
         walk.y += (targetY - walk.y) * Math.min(1, frameDt * 12);
 
@@ -1444,43 +1758,82 @@ export function GameCanvas({
           walk.z - Math.cos(walk.yaw) * Math.cos(walk.pitch) * 10,
         );
         wantFov = 68;
-      } else {
-      const preset = {
-        CAB: { p: [0.56, 3.24, -8.56], t: [0.16, 2.55, -75] },
-        CHASE: corridorState.tunnelFactor > 0.2
-          ? { p: [2.2, 5.2, 24], t: [0, 2.3, -24] }
-          : { p: [8.5, 6.5, 46], t: [0, 2.3, -24] },
-        TRACKSIDE: { p: [-11, 2.1, -24], t: [0, 2.4, 0] },
-        DRONE: corridorState.tunnelFactor > 0.2
-          ? { p: [2.8, 5.8, 18], t: [0, 2.4, -30] }
-          : { p: [26, 28, 34], t: [0, 2, -25] },
-      }[mode];
-      const P = new THREE.Vector3(...(preset.p as [number, number, number]));
-      const T = new THREE.Vector3(...(preset.t as [number, number, number]));
-      P.x += curTrainX;
-      T.x += curTrainX;
-      if (mode === 'CAB') {
-        const dir = T.clone().sub(P);
+      } else if (focusedObj && focusedMeta && mode !== 'CAB') {
+        // Focus directly on clicked/double-clicked train component in real world space even while moving!
+        _focusBox.setFromObject(focusedObj);
+        if (!_focusBox.isEmpty()) {
+          _focusBox.getCenter(_focusCenter);
+        } else {
+          _focusCenter.set(curTrainX, 2.2, 0);
+        }
+        selectionHighlight.update();
+        selectionHighlight.visible = true;
+        const len = Math.max(1.4, focusedMeta.focusRadius * orbit.zoom);
+        const pitch = THREE.MathUtils.clamp(orbit.pitch, -0.25, 1.42);
+        wantTgt.set(_focusCenter.x + orbit.panX, Math.max(0.3, _focusCenter.y + orbit.panY), _focusCenter.z + orbit.panZ);
+        wantPos.set(
+          wantTgt.x + len * Math.cos(pitch) * Math.sin(orbit.yaw),
+          wantTgt.y + len * Math.sin(pitch),
+          wantTgt.z + len * Math.cos(pitch) * Math.cos(orbit.yaw),
+        );
+      } else if (mode === 'CAB') {
+        if (focusedObj && selectionHighlight.visible) {
+          selectionHighlight.update();
+        }
+        const P = new THREE.Vector3(curTrainX + 0.56, 3.24, -8.56);
+        const T = new THREE.Vector3(curTrainX + 0.16, 2.55, -75);
+        const dir = T.sub(P);
         dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), curTrainYaw + orbit.yaw);
         const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
         dir.applyAxisAngle(right, -orbit.pitch);
         wantPos.copy(P);
         wantTgt.copy(P).add(dir);
-        wantFov = 62 * orbit.zoom;
+        wantFov = THREE.MathUtils.clamp(62 * orbit.zoom, 24, 88);
       } else {
+        const tailZ = vbOn
+          ? (vbCars[vbCars.length - 1]?.z ?? 150)
+          : (playerCoachSlots[playerCoachSlots.length - 1]?.wrapper.position.z ?? 24);
+        const tailX = vbOn
+          ? (vbCars[vbCars.length - 1]?.obj.position.x ?? curTrainX)
+          : (playerCoachSlots[playerCoachSlots.length - 1]?.wrapper.position.x ?? curTrainX);
+        const cSlot = coachIdx > 0 ? playerCoachSlots[Math.min(coachIdx - 1, playerCoachSlots.length - 1)] : null;
+        const coachX = vbOn ? (vbCars[Math.min(coachIdx, vbCars.length - 1)]?.obj.position.x ?? curTrainX) : (cSlot ? cSlot.wrapper.position.x : curTrainX);
+        const coachZ = vbOn ? (vbCars[Math.min(coachIdx, vbCars.length - 1)]?.z ?? 0) : (cSlot ? cSlot.wrapper.position.z : 0);
+
+        const presetMap: Record<Exclude<CameraMode, 'CAB' | 'WALK'>, { p: [number, number, number]; t: [number, number, number]; fov?: number }> = {
+          FRONT: { p: [curTrainX + 3.2, 2.9, -24.5], t: [curTrainX, 2.2, -9.0], fov: 56 },
+          SIDE: { p: [curTrainX + 19, 3.2, 16], t: [curTrainX, 2.2, 14], fov: 58 },
+          REAR: { p: [tailX - 4.2, 4.6, tailZ + 22], t: [tailX, 2.2, tailZ - 14], fov: 60 },
+          TOP: { p: [curTrainX + 0.8, 30, 18], t: [curTrainX, 2.6, 17], fov: 62 },
+          FREE: { p: [curTrainX + 14, 7.5, 42], t: [curTrainX, 2.3, 18], fov: 62 },
+          COACH: { p: [coachX + 13.5, 3.6, coachZ + 6.5], t: [coachX, 2.3, coachZ], fov: 56 },
+          CHASE: corridorState.tunnelFactor > 0.2
+            ? { p: [curTrainX + 2.2, 5.2, 24], t: [curTrainX, 2.3, -24], fov: 62 }
+            : { p: [curTrainX + 8.5, 6.5, 46], t: [curTrainX, 2.3, -24], fov: 62 },
+          TRACKSIDE: { p: [curTrainX - 11, 2.1, -24], t: [curTrainX, 2.4, 0], fov: 58 },
+          DRONE: corridorState.tunnelFactor > 0.2
+            ? { p: [curTrainX + 2.8, 5.8, 18], t: [curTrainX, 2.4, -30], fov: 64 }
+            : { p: [curTrainX + 26, 28, 34], t: [curTrainX, 2, -25], fov: 64 },
+        };
+        const chosen = presetMap[mode];
+        wantFov = chosen.fov ?? 62;
+        const P = new THREE.Vector3(...chosen.p);
+        const T = new THREE.Vector3(...chosen.t);
+        T.x += orbit.panX; T.y = Math.max(0.3, T.y + orbit.panY); T.z += orbit.panZ;
+        P.x += orbit.panX; P.y += orbit.panY; P.z += orbit.panZ;
         const off = P.clone().sub(T);
-        const len = off.length() * orbit.zoom;
+        const len = Math.max(1.5, off.length() * orbit.zoom);
         const yaw0 = Math.atan2(off.x, off.z);
-        const pitch0 = Math.asin(off.y / off.length());
+        const pitch0 = Math.asin(THREE.MathUtils.clamp(off.y / Math.max(0.001, off.length()), -0.95, 0.98));
         const yaw = yaw0 + orbit.yaw;
-        const pitch = Math.max(0.12, Math.min(1.45, pitch0 + orbit.pitch));
+        const minPitch = mode === 'FREE' || mode === 'COACH' || mode === 'FRONT' || mode === 'SIDE' ? -0.15 : 0.08;
+        const pitch = THREE.MathUtils.clamp(pitch0 + orbit.pitch, minPitch, 1.48);
         wantPos.set(
           T.x + len * Math.cos(pitch) * Math.sin(yaw),
-          Math.max(2.2, T.y + len * Math.sin(pitch)),
+          T.y + len * Math.sin(pitch),
           T.z + len * Math.cos(pitch) * Math.cos(yaw),
         );
         wantTgt.copy(T);
-      }
       }
       if (!camInit) {
         camPos.copy(wantPos); camTgt.copy(wantTgt); camInit = true;
@@ -1491,13 +1844,7 @@ export function GameCanvas({
       }
       camera.fov += (wantFov - camera.fov) * (1 - Math.exp(-9 * frameDt));
       camera.updateProjectionMatrix();
-      if (mode !== 'WALK' && mode !== 'CAB') {
-        camPos.y = Math.max(2.2, camPos.y);
-        if (corridorState.tunnelFactor > 0.2) {
-          camPos.x = THREE.MathUtils.clamp(camPos.x, -2.6, 9.2);
-          camPos.y = Math.min(6.4, camPos.y);
-        }
-      }
+      clampCameraBounds(camPos, mode, corridorState.tunnelFactor, curTrainX, Boolean(focusedObj));
       if (engine.state.collisionShake > 0.002) {
         const sAmp = engine.state.collisionShake * 0.22;
         camPos.x += (Math.random() - 0.5) * sAmp;
@@ -1621,7 +1968,7 @@ export function GameCanvas({
             overspeedViolations: engine.state.overspeedViolations,
             signalViolations: engine.state.signalViolations,
           })
-          .then(onJourneyCompleted);
+          .then((res) => onJourneyCompleted(res, engine.state.passengers));
       }
     };
 
@@ -1633,6 +1980,7 @@ export function GameCanvas({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', onResize);
       disposed = true;
+      dom.removeEventListener('contextmenu', onContextMenu);
       dom.removeEventListener('pointerdown', onPointerDown);
       dom.removeEventListener('pointermove', onPointerMove);
       dom.removeEventListener('pointerup', onPointerUp);
@@ -1645,6 +1993,8 @@ export function GameCanvas({
       corridor.dispose();
       roadTraffic.dispose();
       cabRig.dispose();
+      paxSeatGeo.dispose();
+      paxSeatMat.dispose();
       scenery.dispose();
       sky.dispose();
       ballastTex.dispose();
@@ -1683,19 +2033,16 @@ export function GameCanvas({
         overspeedViolations: engine.state.overspeedViolations,
         signalViolations: engine.state.signalViolations,
       })
-      .then(onJourneyCompleted);
+      .then((res) => onJourneyCompleted(res, engine.state.passengers));
   }
 
   const nextStop = hud ? timetable.stops[hud.nextStopIndex] : timetable.stops[1];
   const distToNextKm = hud && nextStop ? Math.max(0, nextStop.distanceFromOriginKm - hud.distanceMeters / 1000) : 0;
 
   const switchCamera = () => {
-    const order: CameraMode[] = ['CAB', 'CHASE', 'TRACKSIDE', 'DRONE'];
+    const order: CameraMode[] = ['CAB', 'FRONT', 'SIDE', 'REAR', 'TOP', 'FREE', 'COACH', 'CHASE', 'TRACKSIDE', 'DRONE'];
     const next = order[(order.indexOf(cameraModeRef.current) + 1) % order.length];
-    cameraModeRef.current = next;
-    setCameraMode(next);
-    resetViewRef.current();
-    notifyRef.current(`Camera: ${next}`, 'info', 'camera', 'camera');
+    setCameraModeRef.current(next);
   };
   const eng = () => engineRef.current;
 
@@ -1751,6 +2098,13 @@ export function GameCanvas({
     adjustCruise: (d) => { eng()?.adjustCruise(d); if (engineRef.current) setHud({ ...engineRef.current.state }); },
     setTimeScale: (v) => setTimeScaleRef.current(v),
     switchCamera,
+    setCameraMode: (m: CameraMode) => setCameraModeRef.current(m),
+    zoomIn: () => zoomByRef.current(0.8),
+    zoomOut: () => zoomByRef.current(1.25),
+    toggleInspectMode: () => toggleInspectRef.current(),
+    togglePanTool: () => togglePanToolRef.current(),
+    stepCoach: (delta: number) => stepCoachRef.current(delta),
+    clearInspection: () => clearInspectRef.current(),
     toggleWalk: () => toggleWalkRef.current(),
     switchTrack: () => switchTrackRef.current(),
     selectPlatform: (pf: number) => switchTrackRef.current(pf),
@@ -1804,6 +2158,7 @@ export function GameCanvas({
             return pfOverridesRef.current[code] ?? platformFor(timetable.trainNumber, code, stations?.[code]?.platformCount ?? 2);
           }}
           cameraMode={cameraMode}
+          cameraState={camState}
           rake={rake}
           weather={weatherKind}
           timeOfDay={timeOfDay}

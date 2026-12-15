@@ -1,12 +1,17 @@
 import type {
+  AchievementRecord,
+  CareerMissionRecord,
+  CareerProfileResponse,
   DashboardResponse,
   GameResultRecord,
   GameSessionRecord,
   IndiaJourney,
   IndiaTrainItem,
+  RewardLedgerEntry,
   RouteGraphResponse,
   ScenarioItem,
   StationMeta,
+  SubscriptionStatusSnapshot,
   TimetableResponse,
   TrainFormationResponse,
   TrainSummary,
@@ -28,6 +33,123 @@ interface LoadedIndiaDataset {
 
 const RESULTS_KEY = 'irts_standalone_results_v1';
 const SESSIONS_KEY = 'irts_standalone_sessions_v1';
+const CAREER_KEY = 'irts_standalone_career_v1';
+
+interface StoredCareerState {
+  xp: number;
+  rewardPoints: number;
+  totalEarnedPoints: number;
+  completedMissionIds: string[];
+  bestScores: Record<string, number>;
+  completionsCount: Record<string, number>;
+  unlockedAchievements: string[];
+  pointsHistory: RewardLedgerEntry[];
+  subStatus: 'TRIAL_ACCESS' | 'PREMIUM_ACTIVE' | 'FREE';
+  pointsAppliedDiscount: number;
+  couponCode: string | null;
+  activatedAt: string | null;
+}
+
+const STANDALONE_MISSIONS: Array<
+  Omit<CareerMissionRecord, 'unlocked' | 'completed' | 'bestScore' | 'completionsCount'>
+> = [
+  { missionId: 'MIS_01_NDLS_PNP', order: 1, title: 'Mission 1 · Delhi Corridor Express', subtitle: 'New Delhi → Panipat Jn', trainNumber: '12497', trainName: 'Shan-e-Punjab Express', fromCode: 'NDLS', fromName: 'New Delhi', toCode: 'PNP', toName: 'Panipat Jn', distanceKm: 86.8, scenarioId: 'SCN_IN_CLEAR', rewardPoints: 100, minScore: 80 },
+  { missionId: 'MIS_02_PNP_KUN', order: 2, title: 'Mission 2 · Haryana Plains Sprinter', subtitle: 'Panipat Jn → Karnal', trainNumber: '12497', trainName: 'Shan-e-Punjab Express', fromCode: 'PNP', fromName: 'Panipat Jn', toCode: 'KUN', toName: 'Karnal', distanceKm: 33.2, scenarioId: 'SCN_IN_CLEAR', rewardPoints: 120, minScore: 90 },
+  { missionId: 'MIS_03_KUN_KKDE', order: 3, title: 'Mission 3 · Junction Approach Control', subtitle: 'Karnal → Kurukshetra Jn', trainNumber: '12497', trainName: 'Shan-e-Punjab Express', fromCode: 'KUN', fromName: 'Karnal', toCode: 'KKDE', toName: 'Kurukshetra Jn', distanceKm: 32.0, scenarioId: 'SCN_IN_CLEAR', rewardPoints: 140, minScore: 100 },
+  { missionId: 'MIS_04_KKDE_UMB', order: 4, title: 'Mission 4 · Monsoon Amber Holds', subtitle: 'Kurukshetra Jn → Ambala Cantt', trainNumber: '12497', trainName: 'Shan-e-Punjab Express', fromCode: 'KKDE', fromName: 'Kurukshetra Jn', toCode: 'UMB', toName: 'Ambala Cantt', distanceKm: 40.6, scenarioId: 'SCN_IN_RAIN', rewardPoints: 160, minScore: 100 },
+  { missionId: 'MIS_05_UMB_LDH', order: 5, title: 'Mission 5 · Punjab Industrial Rain Run', subtitle: 'Ambala Cantt → Ludhiana Jn', trainNumber: '12497', trainName: 'Shan-e-Punjab Express', fromCode: 'UMB', fromName: 'Ambala Cantt', toCode: 'LDH', toName: 'Ludhiana Jn', distanceKm: 110.7, scenarioId: 'SCN_IN_RAIN', rewardPoints: 200, minScore: 110 },
+  { missionId: 'MIS_06_LDH_ASR', order: 6, title: 'Mission 6 · Swarna Shatabdi Finale', subtitle: 'Ludhiana Jn → Amritsar Jn', trainNumber: '12029', trainName: 'New Delhi-Amritsar Swarna Shatabdi Express', fromCode: 'LDH', fromName: 'Ludhiana Jn', toCode: 'ASR', toName: 'Amritsar Jn', distanceKm: 144.7, scenarioId: 'SCN_IN_CLEAR', rewardPoints: 250, minScore: 120 },
+];
+
+const STANDALONE_ACHIEVEMENTS: Array<Omit<AchievementRecord, 'unlocked'>> = [
+  { id: 'FIRST_RUN', title: 'Pioneer ALP', description: 'Complete your first Career Mode corridor mission', rewardPoints: 50 },
+  { id: 'ZERO_SPAD', title: 'Signal Master', description: 'Complete any run with zero SPADs & zero overspeeds', rewardPoints: 75 },
+  { id: 'MONSOON_PILOT', title: 'Monsoon Navigator', description: 'Clear Kurukshetra → Ambala during Monsoon & Block Holds', rewardPoints: 100 },
+  { id: 'GOLDEN_CORRIDOR', title: 'Amritsar Shatabdi Captain', description: 'Complete all 6 Delhi → Amritsar Career missions', rewardPoints: 200 },
+];
+
+function loadCareerStore(userId: string): StoredCareerState {
+  const all = readLs<Record<string, StoredCareerState>>(CAREER_KEY, {});
+  const existing = all[userId];
+  if (existing) return existing;
+  const fresh: StoredCareerState = {
+    xp: 120,
+    rewardPoints: 150,
+    totalEarnedPoints: 150,
+    completedMissionIds: [],
+    bestScores: {},
+    completionsCount: {},
+    unlockedAchievements: [],
+    pointsHistory: [
+      { entryId: 'rew_welcome', kind: 'WELCOME_BONUS', label: 'Pioneer Loco Pilot Welcome Bonus', pointsDelta: 150, createdAt: new Date().toISOString() },
+    ],
+    subStatus: 'TRIAL_ACCESS',
+    pointsAppliedDiscount: 0,
+    couponCode: null,
+    activatedAt: null,
+  };
+  all[userId] = fresh;
+  writeLs(CAREER_KEY, all);
+  return fresh;
+}
+
+function saveCareerStore(userId: string, st: StoredCareerState): void {
+  const all = readLs<Record<string, StoredCareerState>>(CAREER_KEY, {});
+  all[userId] = st;
+  writeLs(CAREER_KEY, all);
+}
+
+function buildCareerProfileSnapshot(userId: string, st: StoredCareerState): CareerProfileResponse {
+  const doneSet = new Set(st.completedMissionIds);
+  const achSet = new Set(st.unlockedAchievements);
+  const missions: CareerMissionRecord[] = STANDALONE_MISSIONS.map((m, idx) => {
+    const prev = idx > 0 ? STANDALONE_MISSIONS[idx - 1] : null;
+    const unlocked = idx === 0 || (prev !== null && doneSet.has(prev.missionId));
+    return {
+      ...m,
+      unlocked,
+      completed: doneSet.has(m.missionId),
+      bestScore: st.bestScores[m.missionId] ?? 0,
+      completionsCount: st.completionsCount[m.missionId] ?? 0,
+    };
+  });
+  const basePriceInr = 499;
+  const discountAmountInr = Math.min(300, st.pointsAppliedDiscount);
+  const finalPriceInr = Math.max(0, basePriceInr - discountAmountInr);
+  const subscription: SubscriptionStatusSnapshot = {
+    planName: 'Full Simulator Pro Pass',
+    status: st.subStatus,
+    hasFullAccess: st.subStatus === 'PREMIUM_ACTIVE' || st.subStatus === 'TRIAL_ACCESS',
+    basePriceInr,
+    discountPct: Math.round((discountAmountInr / basePriceInr) * 100),
+    discountAmountInr,
+    finalPriceInr,
+    pointsApplied: st.pointsAppliedDiscount,
+    maxRedeemablePoints: Math.min(st.rewardPoints, Math.max(0, 300 - st.pointsAppliedDiscount)),
+    couponCode: st.couponCode,
+    activatedAt: st.activatedAt,
+  };
+  const level = 1 + Math.floor(st.xp / 250);
+  const ranks = ['Assistant Loco Pilot', 'Assistant Loco Pilot II', 'Senior Loco Pilot', 'Loco Pilot (Mail/Exp)', 'Shatabdi Express Pilot', 'Chief Loco Inspector'];
+  const nextM = missions.find((m) => m.unlocked && !m.completed) ?? missions[0] ?? null;
+  return {
+    userId,
+    displayName: userId === 'pilot-browser' ? 'Chief Pilot' : userId,
+    level,
+    rankTitle: ranks[Math.min(ranks.length - 1, level - 1)],
+    xp: st.xp,
+    nextLevelXp: level * 250,
+    rewardPoints: st.rewardPoints,
+    totalEarnedPoints: st.totalEarnedPoints,
+    completedMissionsCount: st.completedMissionIds.length,
+    totalMissionsCount: missions.length,
+    nextMissionId: nextM?.missionId ?? null,
+    missions,
+    achievements: STANDALONE_ACHIEVEMENTS.map((a) => ({ ...a, unlocked: achSet.has(a.id) })),
+    pointsHistory: st.pointsHistory.slice(0, 12),
+    subscription,
+  };
+}
 
 let datasetPromise: Promise<LoadedIndiaDataset> | null = null;
 
@@ -294,12 +416,32 @@ export const standaloneIndiaApi = {
     for (const k of picked) stationInfoMap[stops[k][0]] = stationInfo(ds, stops[k][0]);
 
     const type = train[2];
-    const premium = ['Raj', 'Drnt', 'Shtb', 'JShtb', 'SKr', 'Del'].includes(type);
-    const n = ['Pass', 'MEMU', 'DEMU', 'Toy', ''].includes(type) ? 10 : premium ? 16 : 14;
+    const chair = ['Shtb', 'JShtb'].includes(type) || /shatabdi|vande/i.test(train[1]);
+    const acSleep = ['Raj', 'Drnt', 'SKr', 'Del'].includes(type) || /rajdhani|duronto/i.test(train[1]);
+    const localPass = ['Pass', 'MEMU', 'DEMU', 'Toy', ''].includes(type);
+    const n = localPass ? 10 : chair || acSleep ? 16 : 14;
     const roles = (idx: number): [string, string] => {
       if (idx === 0 || idx === n - 1) return ['COACH_ICF_SLR_GUARD', 'GUARD_VAN'];
-      if (premium) return ['COACH_ICF_AC_CHAIR_CAR', 'AC_CHAIR_CAR'];
-      return idx % 3 === 0 ? ['COACH_ICF_GENERAL', 'GENERAL'] : ['COACH_ICF_SECOND_SITTING', 'SECOND_SITTING'];
+      if (chair) {
+        if (idx === 1 || idx === 2) return ['COACH_LHB_EXEC_CHAIR', 'EXEC_CHAIR_CAR'];
+        if (idx === 7) return ['COACH_LHB_PANTRY', 'PANTRY_CAR'];
+        return ['COACH_ICF_AC_CHAIR_CAR', 'AC_CHAIR_CAR'];
+      }
+      if (acSleep) {
+        if (idx === 1) return ['COACH_LHB_1A', 'AC_FIRST'];
+        if (idx <= 4) return ['COACH_LHB_2A', 'AC_2_TIER'];
+        if (idx === 8) return ['COACH_LHB_PANTRY', 'PANTRY_CAR'];
+        return ['COACH_LHB_3A', 'AC_3_TIER'];
+      }
+      if (localPass) {
+        return idx % 2 === 0 ? ['COACH_ICF_GENERAL', 'GENERAL'] : ['COACH_ICF_SECOND_SITTING', 'SECOND_SITTING'];
+      }
+      // Express / Mail / Superfast realistic mixed rake
+      if (idx <= 2 || idx === n - 2) return ['COACH_ICF_GENERAL', 'GENERAL'];
+      if (idx === 7) return ['COACH_LHB_PANTRY', 'PANTRY_CAR'];
+      if (idx >= 8 && idx <= 10) return ['COACH_LHB_3A', 'AC_3_TIER'];
+      if (idx === 11) return ['COACH_LHB_2A', 'AC_2_TIER'];
+      return ['COACH_ICF_SLEEPER', 'SLEEPER'];
     };
     const vehicles: TrainFormationResponse['vehicles'] = [
       { sequence: 1, assetId: 'LOCO_WAP7_CANDIDATE', role: 'LOCOMOTIVE', spec: LOCO_SPEC },
@@ -351,7 +493,14 @@ export const standaloneIndiaApi = {
     trainNumber: string;
     routeId: string;
     scenarioId: string;
+    missionId?: string;
   }): Promise<GameSessionRecord> {
+    if (payload.missionId) {
+      await this.validateCareerMission(payload.missionId, payload.userId);
+    } else {
+      const check = await this.validateSimulatorAccess(payload.userId);
+      if (!check.allowed) throw new Error(check.reason);
+    }
     const rec: GameSessionRecord = {
       sessionId: `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       ...payload,
@@ -388,6 +537,47 @@ export const standaloneIndiaApi = {
     };
     const list = readLs<GameResultRecord[]>(RESULTS_KEY, []);
     writeLs(RESULTS_KEY, [rec, ...list].slice(0, 30));
+
+    // Credit Career missions, points & achievements
+    const userId = sess?.userId || 'pilot-browser';
+    const st = loadCareerStore(userId);
+    const now = new Date().toISOString();
+    const award = (kind: RewardLedgerEntry['kind'], label: string, pts: number, xp: number) => {
+      st.rewardPoints += pts;
+      st.totalEarnedPoints += pts;
+      st.xp += xp;
+      st.pointsHistory.unshift({ entryId: `rew_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`, kind, label, pointsDelta: pts, createdAt: now });
+    };
+    if (sess?.missionId) {
+      const m = STANDALONE_MISSIONS.find((x) => x.missionId === sess.missionId);
+      if (m && payload.score >= m.minScore) {
+        const firstTime = !st.completedMissionIds.includes(m.missionId);
+        if (firstTime) st.completedMissionIds.push(m.missionId);
+        st.bestScores[m.missionId] = Math.max(st.bestScores[m.missionId] ?? 0, payload.score);
+        st.completionsCount[m.missionId] = (st.completionsCount[m.missionId] ?? 0) + 1;
+        const pts = firstTime ? m.rewardPoints : Math.round(m.rewardPoints * 0.4);
+        award('MISSION_REWARD', `${m.subtitle}${firstTime ? '' : ' (Replay)'}`, pts, pts * 2);
+        if (m.missionId === 'MIS_04_KKDE_UMB' && !st.unlockedAchievements.includes('MONSOON_PILOT')) {
+          st.unlockedAchievements.push('MONSOON_PILOT');
+          award('ACHIEVEMENT', 'Achievement: Monsoon Navigator', 100, 120);
+        }
+      }
+    } else if (payload.score >= 100) {
+      award('MISSION_REWARD', 'Full Simulator Corridor Completion', 50, 100);
+    }
+    if (st.completedMissionIds.length >= 1 && !st.unlockedAchievements.includes('FIRST_RUN')) {
+      st.unlockedAchievements.push('FIRST_RUN');
+      award('ACHIEVEMENT', 'Achievement: Pioneer ALP', 50, 80);
+    }
+    if (payload.overspeedViolations === 0 && payload.signalViolations === 0 && payload.score >= 100 && !st.unlockedAchievements.includes('ZERO_SPAD')) {
+      st.unlockedAchievements.push('ZERO_SPAD');
+      award('ACHIEVEMENT', 'Achievement: Signal Master', 75, 100);
+    }
+    if (st.completedMissionIds.length >= STANDALONE_MISSIONS.length && !st.unlockedAchievements.includes('GOLDEN_CORRIDOR')) {
+      st.unlockedAchievements.push('GOLDEN_CORRIDOR');
+      award('ACHIEVEMENT', 'Achievement: Amritsar Shatabdi Captain', 200, 300);
+    }
+    saveCareerStore(userId, st);
     return rec;
   },
 
@@ -436,5 +626,69 @@ export const standaloneIndiaApi = {
         { scenarioId: 'SCN_IN_RAIN', title: 'Monsoon & Block Holds', routeId, trainNumber: '12497', startTime: '06:35', weather: 'RAIN', trafficDensity: 'MEDIUM', difficulty: 'REALISTIC', simulatedAiTrafficCount: 8 },
       ],
     };
+  },
+
+  async getCareerProfile(userId = 'pilot-browser'): Promise<CareerProfileResponse> {
+    return buildCareerProfileSnapshot(userId, loadCareerStore(userId));
+  },
+
+  async validateCareerMission(missionId: string, userId = 'pilot-browser'): Promise<{ ok: boolean; mission: CareerMissionRecord }> {
+    const profile = buildCareerProfileSnapshot(userId, loadCareerStore(userId));
+    const mission = profile.missions.find((m) => m.missionId === missionId);
+    if (!mission) throw new Error(`Unknown mission '${missionId}'`);
+    if (!mission.unlocked) throw new Error(`Mission '${mission.title}' is locked. Complete previous mission first.`);
+    return { ok: true, mission };
+  },
+
+  async redeemRewardPoints(points: number, userId = 'pilot-browser'): Promise<CareerProfileResponse> {
+    const st = loadCareerStore(userId);
+    const pts = Math.floor(points);
+    if (!Number.isFinite(pts) || pts <= 0) throw new Error('Points to redeem must be positive.');
+    const maxExtra = Math.max(0, 300 - st.pointsAppliedDiscount);
+    if (maxExtra <= 0) throw new Error('Maximum discount (₹300) already applied.');
+    if (pts > st.rewardPoints) throw new Error('Insufficient reward points.');
+    const applied = Math.min(pts, maxExtra);
+    st.rewardPoints -= applied;
+    st.pointsAppliedDiscount += applied;
+    st.couponCode = `IRTS-${applied}OFF`;
+    st.pointsHistory.unshift({
+      entryId: `rew_${Date.now()}`,
+      kind: 'REDEEM_DISCOUNT',
+      label: `Redeemed for ₹${applied} Premium discount`,
+      pointsDelta: -applied,
+      createdAt: new Date().toISOString(),
+    });
+    saveCareerStore(userId, st);
+    return buildCareerProfileSnapshot(userId, st);
+  },
+
+  async validateSimulatorAccess(userId = 'pilot-browser'): Promise<{ allowed: boolean; status: string; reason: string }> {
+    const profile = buildCareerProfileSnapshot(userId, loadCareerStore(userId));
+    const sub = profile.subscription;
+    return {
+      allowed: sub.hasFullAccess,
+      status: sub.status,
+      reason: sub.hasFullAccess
+        ? sub.status === 'PREMIUM_ACTIVE'
+          ? 'Premium Pro Pass verified.'
+          : 'Pioneer Preview Access active.'
+        : 'Full Simulator requires Premium Pass. Redeem reward points or upgrade to unlock.',
+    };
+  },
+
+  async checkoutPremium(_paymentMethod: string, userId = 'pilot-browser'): Promise<CareerProfileResponse> {
+    const st = loadCareerStore(userId);
+    st.subStatus = 'PREMIUM_ACTIVE';
+    st.activatedAt = new Date().toISOString();
+    saveCareerStore(userId, st);
+    return buildCareerProfileSnapshot(userId, st);
+  },
+
+  async setSubscriptionMode(status: 'FREE' | 'TRIAL_ACCESS' | 'PREMIUM_ACTIVE', userId = 'pilot-browser'): Promise<CareerProfileResponse> {
+    const st = loadCareerStore(userId);
+    st.subStatus = status;
+    if (status !== 'PREMIUM_ACTIVE') st.activatedAt = null;
+    saveCareerStore(userId, st);
+    return buildCareerProfileSnapshot(userId, st);
   },
 };

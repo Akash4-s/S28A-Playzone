@@ -358,3 +358,126 @@ export class TrainAudioEngine {
     }
   }
 }
+
+const MUTE_PREF_KEY = 'irts_audio_muted_v1';
+
+export function getSavedAudioMuted(): boolean {
+  try {
+    return window.localStorage.getItem(MUTE_PREF_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function setSavedAudioMuted(muted: boolean): void {
+  try {
+    window.localStorage.setItem(MUTE_PREF_KEY, muted ? 'true' : 'false');
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
+/**
+ * Optional cinematic intro reveal chime + soft railway ambience + distant WAP-7 horn.
+ * Respects mute preference and browser autoplay policies (never forces or throws).
+ * Returns a cleanup callback to stop playback cleanly if skipped/unmounted.
+ */
+export function playIntroRevealAudio(muted: boolean): () => void {
+  if (muted || typeof window === 'undefined') return () => {};
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return () => {};
+
+  let ctx: AudioContext | null = null;
+  let closed = false;
+  let timer: number | undefined;
+
+  const stop = () => {
+    closed = true;
+    if (timer !== undefined) window.clearTimeout(timer);
+    if (ctx) {
+      void ctx.close().catch(() => {});
+      ctx = null;
+    }
+  };
+
+  try {
+    ctx = new AudioCtx();
+    // Respect browser autoplay gating cleanly
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {
+        /* wait for user gesture or ignore cleanly */
+      });
+    }
+    if (ctx.state !== 'running') {
+      stop();
+      return () => {};
+    }
+
+    const now = ctx.currentTime;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.001, now);
+    master.gain.linearRampToValueAtTime(0.18, now + 0.35);
+    master.gain.setValueAtTime(0.18, now + 2.1);
+    master.gain.exponentialRampToValueAtTime(0.0005, now + 3.2);
+    master.connect(ctx.destination);
+
+    // 1. Soft atmospheric rail bed warm pad
+    const pad = ctx.createOscillator();
+    const padGain = ctx.createGain();
+    pad.type = 'triangle';
+    pad.frequency.setValueAtTime(98, now);
+    pad.frequency.linearRampToValueAtTime(110, now + 1.8);
+    padGain.gain.setValueAtTime(0.14, now);
+    padGain.gain.exponentialRampToValueAtTime(0.001, now + 2.8);
+    pad.connect(padGain);
+    padGain.connect(master);
+    pad.start(now);
+    pad.stop(now + 2.85);
+
+    // 2. Crisp logo reveal harmonic shimmer (C5 -> E5 -> G5)
+    [523.25, 659.25, 783.99].forEach((freq, i) => {
+      if (!ctx || closed) return;
+      const t = now + 0.35 + i * 0.14;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.08, t + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + 1.1);
+      o.connect(g);
+      g.connect(master);
+      o.start(t);
+      o.stop(t + 1.15);
+    });
+
+    // 3. Distant gentle WAP-7 dual-tone locomotive horn
+    [311.13, 392.0].forEach((freq) => {
+      if (!ctx || closed) return;
+      const t = now + 1.1;
+      const o = ctx.createOscillator();
+      const lp = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(freq, t);
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(860, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.045, t + 0.14);
+      g.gain.exponentialRampToValueAtTime(0.0006, t + 1.25);
+      o.connect(lp);
+      lp.connect(g);
+      g.connect(master);
+      o.start(t);
+      o.stop(t + 1.3);
+    });
+
+    timer = window.setTimeout(stop, 3400);
+  } catch {
+    stop();
+  }
+
+  return stop;
+}

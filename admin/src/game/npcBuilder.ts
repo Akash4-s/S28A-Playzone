@@ -41,9 +41,16 @@ interface NpcActor {
   doorZ: number;
 }
 
+export interface PassengerCrowdVisualState {
+  waitingRatio: number; // 0..1 station crowd density
+  phase: 'IDLE' | 'ALIGHTING' | 'BOARDING' | 'COMPLETED';
+  hasAlighting: boolean;
+  hasBoarding: boolean;
+}
+
 export interface StationNpcSystem {
   group: THREE.Group;
-  update: (dt: number, doorsOpen: boolean) => void;
+  update: (dt: number, doorsOpen: boolean, crowd?: PassengerCrowdVisualState) => void;
   dispose: () => void;
 }
 
@@ -465,13 +472,21 @@ export function buildStationNpcs(platTop = 1.125): StationNpcSystem {
     });
   };
 
-  for (let i = 0; i < 14; i++) {
+  const boardingList: NpcActor[] = [];
+  const alightingList: NpcActor[] = [];
+  const waitingList: NpcActor[] = [];
+
+  for (let i = 0; i < 24; i++) {
     const dz = coachDoorsZ[i % coachDoorsZ.length];
-    spawn('BOARDING', -5.8 + r() * 2.5, platTop, dz + (r() - 0.5) * 14, 1.25 + r() * 0.4, dz);
+    const idx = actors.length;
+    spawn('BOARDING', -5.6 + r() * 2.1, platTop, dz + (r() - 0.5) * 10, 1.28 + r() * 0.42, dz);
+    boardingList.push(actors[idx]);
   }
-  for (let i = 0; i < 12; i++) {
-    const dz = coachDoorsZ[(i + 2) % coachDoorsZ.length];
-    spawn('ALIGHTING', -2.1 - r() * 1.2, platTop, dz + (r() - 0.5) * 4, 1.3 + r() * 0.45, dz);
+  for (let i = 0; i < 18; i++) {
+    const dz = coachDoorsZ[(i + 1) % coachDoorsZ.length];
+    const idx = actors.length;
+    spawn('ALIGHTING', -1.85, platTop, dz + (r() - 0.5) * 1.4, 1.32 + r() * 0.45, dz);
+    alightingList.push(actors[idx]);
   }
   for (let i = 0; i < 6; i++) {
     spawn('PORTER', -4.2 - r() * 2.4, platTop, 10 + i * 32, 1.35 + r() * 0.25);
@@ -481,8 +496,10 @@ export function buildStationNpcs(platTop = 1.125): StationNpcSystem {
   }
   for (const sz of [42, 128, 175]) {
     spawn('STALL_VENDOR', -7.2, platTop, sz, 0);
-    for (let k = 0; k < 3; k++) {
-      spawn('WAITING', -5.4 - r() * 0.9, platTop, sz + (k - 1) * 1.1, 0);
+    for (let k = 0; k < 5; k++) {
+      const idx = actors.length;
+      spawn('WAITING', -5.2 - r() * 1.4, platTop, sz + (k - 2) * 1.3, 0);
+      waitingList.push(actors[idx]);
     }
   }
   for (let i = 0; i < 4; i++) {
@@ -523,19 +540,61 @@ export function buildStationNpcs(platTop = 1.125): StationNpcSystem {
     spawn('EXT_VENDOR', -30.2, 0.02, vz, 0);
   }
 
-  const update = (dt: number, doorsOpen: boolean) => {
+  const update = (dt: number, doorsOpen: boolean, crowd?: PassengerCrowdVisualState) => {
     const step = Math.min(0.05, dt);
+    const waitingRatio = crowd ? Math.max(0.15, Math.min(1, crowd.waitingRatio)) : 0.65;
+    const phase = crowd?.phase ?? (doorsOpen ? 'BOARDING' : 'IDLE');
+    const canAlight = doorsOpen && (crowd ? crowd.phase === 'ALIGHTING' && crowd.hasAlighting : true);
+    const canBoard = doorsOpen && (crowd ? crowd.phase === 'BOARDING' && crowd.hasBoarding : true);
+
+    const activeBoardVis = Math.max(3, Math.round(boardingList.length * waitingRatio));
+    for (let i = 0; i < boardingList.length; i++) {
+      boardingList[i].root.visible = i < activeBoardVis && (phase !== 'COMPLETED' || !doorsOpen);
+    }
+    const activeWaitVis = Math.max(3, Math.round(waitingList.length * waitingRatio));
+    for (let i = 0; i < waitingList.length; i++) {
+      waitingList[i].root.visible = i < activeWaitVis;
+    }
+    const activeAlightVis = canAlight ? alightingList.length : 0;
+    for (let i = 0; i < alightingList.length; i++) {
+      alightingList[i].root.visible = i < activeAlightVis || (!doorsOpen && i < Math.round(6 * waitingRatio));
+    }
+
     for (const a of actors) {
+      if (!a.root.visible) continue;
       let moving = false;
 
       if (a.role === 'BOARDING') {
-        if (doorsOpen) {
+        if (canBoard) {
           const dx = -1.75 - a.x;
           const dz = a.doorZ - a.z;
           const dist = Math.hypot(dx, dz);
           if (dist < 0.5) {
             a.x = -7.6 + r() * 1.8;
-            a.z = a.doorZ + (r() - 0.5) * 16;
+            a.z = a.doorZ + (r() - 0.5) * 14;
+          } else {
+            a.vx = (dx / dist) * a.speed;
+            a.vz = (dz / dist) * a.speed;
+            moving = true;
+          }
+        } else {
+          // Wait politely behind yellow safety line while alighting or doors closed
+          if (a.x > -3.4) {
+            a.x = -3.8 - r() * 1.6;
+            a.root.position.x = a.x;
+          }
+          a.vx = 0;
+          a.vz = 0;
+          a.root.rotation.y = Math.PI / 2;
+        }
+      } else if (a.role === 'ALIGHTING') {
+        if (canAlight) {
+          const dx = -7.2 - a.x;
+          const dz = 118 - a.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 1.8) {
+            a.x = -1.85;
+            a.z = a.doorZ + (r() - 0.5) * 1.6;
           } else {
             a.vx = (dx / dist) * a.speed;
             a.vz = (dz / dist) * a.speed;
@@ -544,23 +603,6 @@ export function buildStationNpcs(platTop = 1.125): StationNpcSystem {
         } else {
           a.vx = 0;
           a.vz = 0;
-        }
-      } else if (a.role === 'ALIGHTING') {
-        const dx = -7.2 - a.x;
-        const dz = 118 - a.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist < 1.8) {
-          if (doorsOpen) {
-            a.x = -1.85;
-            a.z = a.doorZ + (r() - 0.5) * 2;
-          } else {
-            a.x = -3.4 - r() * 2.5;
-            a.z = 12 + r() * 165;
-          }
-        } else {
-          a.vx = (dx / dist) * a.speed;
-          a.vz = (dz / dist) * a.speed;
-          moving = true;
         }
       } else if (a.role === 'PORTER' || a.role === 'CHAIWALA' || a.role === 'STAFF_TTE') {
         if (a.vz === 0) a.vz = r() < 0.5 ? a.speed : -a.speed;

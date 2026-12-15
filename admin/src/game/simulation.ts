@@ -1,7 +1,8 @@
-import type { RouteGraphResponse, TimetableResponse, TrainFormationResponse } from '../types';
+import type { RouteGraphResponse, StationMeta, TimetableResponse, TrainFormationResponse } from '../types';
 import { biomeForChunkIndex, type WorldBiome } from './world/routeWorldData';
 import { queryLiveGeoContext } from './world/geoProjection';
 import type { LiveGeoContext } from './world/geoTypes';
+import { PassengerSimulationEngine, type PassengerHudSnapshot } from './world/passengerSimulation';
 import { RailwaySignalAndWarningController, type StopAnchor, type TrackedTrainSnapshot } from './world/signalSystem';
 import { DEFAULT_SIM_CONFIG, type SignallingRegime } from './world/simulationConfig';
 import type {
@@ -13,7 +14,18 @@ import type {
 } from './world/signalTypes';
 
 export type ReverserMode = -1 | 0 | 1;
-export type CameraMode = 'CAB' | 'CHASE' | 'TRACKSIDE' | 'DRONE' | 'WALK';
+export type CameraMode =
+  | 'CAB'
+  | 'FRONT'
+  | 'SIDE'
+  | 'REAR'
+  | 'TOP'
+  | 'FREE'
+  | 'COACH'
+  | 'CHASE'
+  | 'TRACKSIDE'
+  | 'DRONE'
+  | 'WALK';
 export type SignalAspect = WorldSignalAspect;
 export type { SignallingRegime, SignalInspectionSnapshot, TrackLineId };
 export type StopPhase = 'EN_ROUTE' | 'APPROACHING' | 'IN_ZONE' | 'DOORS_OPEN' | 'READY' | 'OVERSHOT';
@@ -130,6 +142,7 @@ export interface SimulationState {
   atpActive: boolean; // automatic train protection is supervising (auto-stop / cruise)
   autoHoldReason: string | null;
   trainAheadGapMeters: number | null; // visual metres to the train ahead on our line
+  passengers: PassengerHudSnapshot;
 }
 
 const GRAVITY = 9.80665;
@@ -172,6 +185,9 @@ export class TrainSimulatorEngine {
   private readonly coachCouplerVels: number[] = Array(8).fill(0);
   private overspeedCooldown = 0;
   private spadCooldown = 0;
+  private readonly passengerSim: PassengerSimulationEngine;
+  private passengerSnapAccum = 0;
+  private stopDwellTotalSec = 10;
 
   constructor(
     public readonly timetable: TimetableResponse,
@@ -179,6 +195,7 @@ export class TrainSimulatorEngine {
     public readonly formation: TrainFormationResponse,
     startTimeHhMm = '06:35',
     aiCount = 4,
+    stationsMeta?: Record<string, StationMeta>,
   ) {
     let mass = 0;
     let serviceBrake = 0;
@@ -255,6 +272,7 @@ export class TrainSimulatorEngine {
       });
     }
 
+    this.passengerSim = new PassengerSimulationEngine(timetable, formation, stationsMeta, `${timetable.trainNumber}_${aiCount}`);
     const startSec = parseHhMmToSec(startTimeHhMm);
     this.state = {
       driveMode: 'NORMAL',
@@ -369,6 +387,7 @@ export class TrainSimulatorEngine {
       atpActive: false,
       autoHoldReason: null,
       trainAheadGapMeters: null,
+      passengers: this.passengerSim.getSnapshot(),
       statusMessage: `Origin ${timetable.stops[0]?.stationCode ?? ''}: Close doors (E), set throttle (W) to depart!`,
     };
   }
@@ -536,13 +555,23 @@ export class TrainSimulatorEngine {
 
   public toggleDoors(): void {
     if (this.state.velocityMps > 0.3) {
+      this.passengerSim.handlePrematureDoorClose();
       this.state.statusMessage = 'Cannot operate passenger doors while moving!';
+      this.state.passengers = this.passengerSim.getSnapshot();
+      return;
+    }
+    if (this.state.doorsOpen && this.passengerSim.handlePrematureDoorClose()) {
+      this.state.doorsOpen = false;
+      this.state.score = Math.max(0, this.state.score - 35);
+      this.state.statusMessage = 'Door violation: closed doors during passenger boarding/alighting! (-35 pts)';
+      this.state.passengers = this.passengerSim.getSnapshot();
       return;
     }
     this.state.doorsOpen = !this.state.doorsOpen;
     this.state.statusMessage = this.state.doorsOpen
       ? 'Passenger doors opened.'
       : 'Doors closed. Clear to proceed.';
+    this.state.passengers = this.passengerSim.getSnapshot();
   }
 
   private enforceAccidentStopSignal(reason: string): void {
@@ -1075,6 +1104,21 @@ export class TrainSimulatorEngine {
       s.statusMessage = 'SIGNAL VIOLATION: Passed Red Aspect!';
     }
 
+    // Passenger exchange step while stationary at origin or platform
+    const prevExchangePhase = s.passengers.exchangePhase;
+    if (s.velocityMps <= 0.18 && (s.stopPhase === 'IN_ZONE' || s.stopPhase === 'DOORS_OPEN' || (s.nextStopIndex === 1 && s.distanceMeters < 60))) {
+      this.passengerSim.stepExchange(dt, s.doorsOpen, true, this.stopDwellTotalSec);
+    }
+    if (s.velocityMps > 0.45 && this.passengerSim.isExchangeInProgress()) {
+      this.passengerSim.handleEarlyDeparture();
+      s.score = Math.max(0, s.score - 50);
+      s.statusMessage = `Early departure violation! Left waiting passengers behind (-50 pts).`;
+      s.passengers = this.passengerSim.getSnapshot();
+    } else if (s.velocityMps > 0.45 && prevExchangePhase === 'COMPLETED') {
+      this.passengerSim.markDeparting();
+      s.passengers = this.passengerSim.getSnapshot();
+    }
+
     // Station approach, stopping marker, boarding dwell (Section 5.5)
     const nextStop = this.timetable.stops[s.nextStopIndex];
     if (nextStop) {
@@ -1100,8 +1144,11 @@ export class TrainSimulatorEngine {
           s.stopPhase = 'OVERSHOT';
           s.statusMessage = `Overshot ${nextStop.stationCode}! Reverse (R) or continue to next stop.`;
           if (distToStop < -500 && s.nextStopIndex < this.timetable.stops.length - 1) {
+            this.passengerSim.handleStationSkipped(s.nextStopIndex);
+            s.score = Math.max(0, s.score - 60);
             s.nextStopIndex++;
             s.stopPhase = 'EN_ROUTE';
+            s.passengers = this.passengerSim.getSnapshot();
           }
         }
       } else if (Math.abs(distToStop) <= 45) {
@@ -1109,19 +1156,27 @@ export class TrainSimulatorEngine {
           if (s.stopPhase === 'EN_ROUTE' || s.stopPhase === 'APPROACHING') {
             s.stopPhase = 'IN_ZONE';
             s.doorsOpen = true;
-            s.dwellSecondsRemaining = Math.max(10, nextStop.haltMinutes * 5);
+            this.stopDwellTotalSec = Math.max(10, nextStop.haltMinutes * 5);
+            s.dwellSecondsRemaining = this.stopDwellTotalSec;
+            this.passengerSim.beginStationExchange(s.nextStopIndex);
             const scheduledSec = parseHhMmToSec(nextStop.arrival, nextStop.dayOffset);
             const onTime = s.simTimeSec <= scheduledSec + 120;
             if (onTime) s.onTimeStops++;
             s.completedStops++;
             s.score += onTime ? 150 : 75;
-            s.statusMessage = `Stopped at ${nextStop.stationCode}! Boarding passengers...`;
+            s.statusMessage = `Stopped at ${nextStop.stationCode}! Alighting & boarding passengers...`;
+            s.passengers = this.passengerSim.getSnapshot();
           } else if (s.stopPhase === 'IN_ZONE' || s.stopPhase === 'DOORS_OPEN') {
             s.stopPhase = 'DOORS_OPEN';
-            s.dwellSecondsRemaining = Math.max(0, s.dwellSecondsRemaining - dt);
-            if (s.dwellSecondsRemaining <= 0) {
+            if (s.doorsOpen) {
+              s.dwellSecondsRemaining = Math.max(0, s.dwellSecondsRemaining - dt);
+            }
+            const exDone = !this.passengerSim.isExchangeInProgress();
+            if (s.dwellSecondsRemaining <= 0 && (exDone || s.doorsOpen)) {
+              this.passengerSim.flushCurrentStation();
               s.doorsOpen = false;
               s.stopPhase = 'READY';
+              s.score += 40;
               if (s.nextStopIndex >= this.timetable.stops.length - 1) {
                 s.journeyFinished = true;
                 s.statusMessage = `Arrived at final destination ${nextStop.stationCode}! Journey Complete!`;
@@ -1130,6 +1185,7 @@ export class TrainSimulatorEngine {
                 s.stopPhase = 'EN_ROUTE';
                 s.statusMessage = `Boarding complete at ${nextStop.stationCode}. Depart for ${this.timetable.stops[s.nextStopIndex].stationCode}!`;
               }
+              s.passengers = this.passengerSim.getSnapshot();
             }
           }
         } else {
@@ -1139,6 +1195,15 @@ export class TrainSimulatorEngine {
         s.stopPhase = 'APPROACHING';
       } else if (s.distanceMeters > 100 && s.stopPhase === 'READY') {
         s.stopPhase = 'EN_ROUTE';
+      }
+    }
+
+    // Throttle passenger snapshot refresh during active exchange (4 Hz) or on phase transition
+    this.passengerSnapAccum += dt;
+    if (this.passengerSnapAccum >= 0.25 || this.passengerSim.isExchangeInProgress()) {
+      if (this.passengerSnapAccum >= 0.22) {
+        this.passengerSnapAccum = 0;
+        s.passengers = this.passengerSim.getSnapshot();
       }
     }
   }

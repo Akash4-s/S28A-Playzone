@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { tagInspectPart } from './cameraController';
 
 export interface TrainModels {
   loco: THREE.Object3D;
@@ -226,6 +227,7 @@ export function makeContactShadow(width: number, length: number, zCenter = 0): T
   );
   m.rotation.x = -Math.PI / 2;
   m.position.set(0, 0.25, zCenter);
+  m.raycast = () => {};
   return m;
 }
 
@@ -354,11 +356,22 @@ export function buildRealWap7Mesh(roadNumber = '30264', shed = 'GZB'): THREE.Gro
   );
   body.position.y = 2.66;
   body.castShadow = true; body.receiveShadow = true;
+  tagInspectPart(body, {
+    id: 'wap7_body',
+    name: `WAP-7 Electric Locomotive (${roadNumber} ${shed})`,
+    category: 'LOCOMOTIVE',
+    description: '6,350 HP 3-phase AC locomotive · Top speed 140 km/h · Machine-room traction blowers & portholes.',
+    focusRadius: 12.5,
+    focusDir: [0.78, 0.28, -0.56],
+    coachIdx: 0,
+    coachTitle: `Locomotive WAP-7 ${roadNumber}`,
+  });
   g.add(body);
 
   // Authentic subtly-raked front & rear cab faces + chamfered upper roof brow (matching Image 1!)
   const browMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45, metalness: 0.2 });
   for (const dir of [-1, 1]) {
+    const endLabel = dir < 0 ? 'Leading Cab 1' : 'Trailing Cab 2';
     const cab = new THREE.Mesh(
       new THREE.BoxGeometry(3.08, 2.52, 1.55),
       [sideMat, sideMat, roofMat, dark, frontMat, frontMat],
@@ -366,16 +379,43 @@ export function buildRealWap7Mesh(roadNumber = '30264', shed = 'GZB'): THREE.Gro
     cab.position.set(0, 2.54, dir * 9.35);
     cab.rotation.x = dir * 0.1;
     cab.castShadow = true; cab.receiveShadow = true;
+    tagInspectPart(cab, {
+      id: `wap7_cab_${dir < 0 ? 'front' : 'rear'}`,
+      name: `${endLabel} · Windshield & Headlights`,
+      category: 'CABIN',
+      description: '10° raked steel cab shell, stone-guarded laminated twin windshields, flasher & twin-beam headlights.',
+      focusRadius: 4.8,
+      focusDir: [0.42, 0.16, dir * 0.9],
+      coachIdx: 0,
+    });
     g.add(cab);
 
     const brow = new THREE.Mesh(new THREE.BoxGeometry(3.02, 0.34, 1.25), browMat);
     brow.position.set(0, 3.88, dir * 8.95);
     brow.rotation.x = dir * 0.38;
+    tagInspectPart(brow, {
+      id: `wap7_headlight_${dir < 0 ? 'front' : 'rear'}`,
+      name: 'Twin-Beam Headlight Pod & Amber Flasher',
+      category: 'CABIN',
+      description: 'High-intensity twin halogen/LED headlamp assembly with roof amber hazard flasher.',
+      focusRadius: 3.4,
+      focusDir: [0.3, 0.2, dir * 0.94],
+      coachIdx: 0,
+    });
     g.add(brow);
 
     // Roof AC cab pod & horn cluster
     const ac = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.24, 1.1), roofMat);
     ac.position.set(0, 4.12, dir * 8.6);
+    tagInspectPart(ac, {
+      id: `wap7_cab_ac_${dir < 0 ? 'front' : 'rear'}`,
+      name: 'Cab HVAC Unit & Dual-Tone Air Horns',
+      category: 'ROOF',
+      description: 'Driver cabin roof cooling pod and dual-tone pneumatic trumpet horn cluster.',
+      focusRadius: 3.6,
+      focusDir: [0.55, 0.55, dir * 0.62],
+      coachIdx: 0,
+    });
     g.add(ac);
 
     // Stainless vertical grab rails beside cab doors
@@ -388,41 +428,113 @@ export function buildRealWap7Mesh(roadNumber = '30264', shed = 'GZB'): THREE.Gro
     // Heavy red buffer beam, steel buffers, screw coupler & yellow/black cattle guard
     const beam = new THREE.Mesh(new THREE.BoxGeometry(3.12, 0.38, 0.28), redMat);
     beam.position.set(0, 1.15, dir * 10.22);
+    tagInspectPart(beam, {
+      id: `wap7_buffer_beam_${dir < 0 ? 'front' : 'rear'}`,
+      name: 'Heavy Buffer Beam & MU Jumper Frame',
+      category: 'UNDERBODY',
+      description: 'Reinforced crimson buffer headstock housing side buffers, air brake hoses & coupler pocket.',
+      focusRadius: 3.6,
+      focusDir: [0.42, 0.22, dir * 0.88],
+      coachIdx: 0,
+    });
     g.add(beam);
 
     const guard = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.46, 0.24), dark);
     guard.position.set(0, 0.62, dir * 10.28);
+    tagInspectPart(guard, {
+      id: `wap7_cattle_guard_${dir < 0 ? 'front' : 'rear'}`,
+      name: 'Steel Rail & Cattle Guard',
+      category: 'UNDERBODY',
+      description: 'Mounted ahead of leading axles to deflect trackside debris safely off broad-gauge rails.',
+      focusRadius: 3.4,
+      focusDir: [0.48, 0.14, dir * 0.86],
+      coachIdx: 0,
+    });
     g.add(guard);
 
     for (const bx of [-0.94, 0.94]) {
       const buf = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.46, 12), steel);
       buf.rotation.x = Math.PI / 2;
       buf.position.set(bx, 1.15, dir * 10.48);
+      tagInspectPart(buf, {
+        id: `wap7_buffer_${dir < 0 ? 'front' : 'rear'}_${bx < 0 ? 'L' : 'R'}`,
+        name: 'Hydraulic Side Buffer Assembly',
+        category: 'UNDERBODY',
+        description: 'High-capacity helical-spring/elastomeric buffer absorbing longitudinal buffing forces.',
+        focusRadius: 2.8,
+        focusDir: [bx < 0 ? -0.52 : 0.52, 0.24, dir * 0.82],
+        coachIdx: 0,
+      });
       g.add(buf);
     }
     const coupler = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.42), dark);
     coupler.position.set(0, 1.08, dir * 10.45);
+    tagInspectPart(coupler, {
+      id: `wap7_coupler_${dir < 0 ? 'front' : 'rear'}`,
+      name: 'CBC / Transition Screw Coupler',
+      category: 'UNDERBODY',
+      description: 'AAR H-Type / transition center buffer coupler transmitting 2,600 kN drawbar pull.',
+      focusRadius: 2.6,
+      focusDir: [0.46, 0.2, dir * 0.86],
+      coachIdx: 0,
+    });
     g.add(coupler);
   }
 
   // Underframe chassis + transformer/battery boxes + air reservoirs
   const chassis = new THREE.Mesh(new THREE.BoxGeometry(3.12, 0.52, 20.4), dark);
   chassis.position.y = 1.05; chassis.castShadow = true;
+  tagInspectPart(chassis, {
+    id: 'wap7_underframe',
+    name: 'Locomotive Underframe Chassis',
+    category: 'UNDERBODY',
+    description: 'Box-girder steel underframe carrying transformer, traction converters & bogie pivot pins.',
+    focusRadius: 7.5,
+    focusDir: [0.92, 0.12, -0.35],
+    coachIdx: 0,
+  });
   g.add(chassis);
   const underBox = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.66, 5.4), dark);
   underBox.position.set(0, 0.62, 0);
+  tagInspectPart(underBox, {
+    id: 'wap7_transformer',
+    name: 'Main Traction Transformer & Battery Bank',
+    category: 'UNDERBODY',
+    description: '6,531 kVA oil-cooled 25kV step-down transformer, 110V DC battery bank & MR air reservoirs.',
+    focusRadius: 4.5,
+    focusDir: [0.94, 0.14, 0.3],
+    coachIdx: 0,
+  });
   g.add(underBox);
 
-  // Twin Co-Co Fabricated Bogies (6 axles = 12 flanged wheels)
+  // Twin Co-Co Fabricated Bogies (6 axles = 12 exposed flanged steel wheels below bolster frame)
   for (const bz of [-5.8, 5.8]) {
-    const bogie = new THREE.Mesh(new THREE.BoxGeometry(2.88, 0.54, 4.5), dark);
-    bogie.position.set(0, 0.62, bz); bogie.castShadow = true;
+    const bogie = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.42, 4.5), dark);
+    bogie.position.set(0, 0.74, bz); bogie.castShadow = true;
+    tagInspectPart(bogie, {
+      id: `wap7_bogie_${bz < 0 ? 'front' : 'rear'}`,
+      name: `Co-Co Flexicoil Bogie (${bz < 0 ? 'Front' : 'Rear'})`,
+      category: 'UNDERBODY',
+      description: '3-axle nose-suspended/frame-mounted AC traction bogie with yaw dampers & primary coil springs.',
+      focusRadius: 4.2,
+      focusDir: [0.92, 0.22, bz < 0 ? -0.32 : 0.32],
+      coachIdx: 0,
+    });
     g.add(bogie);
     for (const wz of [-1.45, 0, 1.45]) {
       for (const wx of [-0.95, 0.95]) {
         const w = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.18, 14), steel);
         w.rotation.z = Math.PI / 2;
         w.position.set(wx, 0.46, bz + wz);
+        tagInspectPart(w, {
+          id: `wap7_wheel_${bz < 0 ? 'F' : 'R'}_${wz}_${wx < 0 ? 'L' : 'R'}`,
+          name: '1,092mm Forged Steel Flanged Wheel',
+          category: 'UNDERBODY',
+          description: 'Broad-gauge 1,676mm wheelset driven by 850 kW 3-phase asynchronous traction motor.',
+          focusRadius: 2.3,
+          focusDir: [wx < 0 ? -0.94 : 0.94, 0.24, 0.22],
+          coachIdx: 0,
+        });
         g.add(w);
       }
     }
@@ -434,17 +546,47 @@ export function buildRealWap7Mesh(roadNumber = '30264', shed = 'GZB'): THREE.Gro
   const bus = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 11.5, 8), redMat);
   bus.rotation.x = Math.PI / 2;
   bus.position.set(0, 4.28, 0);
+  tagInspectPart(bus, {
+    id: 'wap7_roof_busbar',
+    name: '25kV Roof Busbar & VCB Switchgear',
+    category: 'ROOF',
+    description: 'High-voltage 25kV AC copper bus connecting both pantographs through Vacuum Circuit Breaker.',
+    focusRadius: 4.5,
+    focusDir: [0.65, 0.65, -0.35],
+    coachIdx: 0,
+  });
   g.add(bus);
   for (const iz of [-6.0, -3.0, 0, 3.0, 6.0]) {
     const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.28, 8), insMat);
     ins.position.set(0, 4.14, iz);
+    tagInspectPart(ins, {
+      id: `wap7_insulator_${iz}`,
+      name: '25kV Porcelain Support Insulator',
+      category: 'ROOF',
+      description: 'Creepage-ribbed glazed ceramic insulator isolating 25kV roof equipment from grounded body.',
+      focusRadius: 2.4,
+      focusDir: [0.7, 0.62, 0.34],
+      coachIdx: 0,
+    });
     g.add(ins);
   }
   for (const pz of [-5.0, 5.0]) {
     const raised = pz > 0; // rear pantograph raised touching OHE wire at y=5.4
+    const pantoGroup = new THREE.Group();
+    tagInspectPart(pantoGroup, {
+      id: `wap7_pantograph_${raised ? 'rear_raised' : 'front_folded'}`,
+      name: `25kV AM-92 Pantograph (${raised ? 'Raised · Contact' : 'Lowered · Standby'})`,
+      category: 'ROOF',
+      description: raised
+        ? 'Active rear pantograph maintaining 7 kgf upward pressure against 25kV AC overhead catenary wire.'
+        : 'Leading standby high-reach pantograph folded cleanly onto roof rubber stops.',
+      focusRadius: 3.4,
+      focusDir: [0.68, 0.45, raised ? 0.58 : -0.58],
+      coachIdx: 0,
+    });
     const base = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.16, 1.8), redMat);
     base.position.set(0, 4.12, pz);
-    g.add(base);
+    pantoGroup.add(base);
     if (raised) {
       const lowerArm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.95, 0.09), pantoYellow);
       lowerArm.position.set(0, 4.5, pz - 0.35);
@@ -454,12 +596,13 @@ export function buildRealWap7Mesh(roadNumber = '30264', shed = 'GZB'): THREE.Gro
       upperArm.rotation.x = 0.62;
       const panHead = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.08, 0.35), steel);
       panHead.position.set(0, 5.38, pz);
-      g.add(lowerArm, upperArm, panHead);
+      pantoGroup.add(lowerArm, upperArm, panHead);
     } else {
       const folded = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.14, 1.3), pantoYellow);
       folded.position.set(0, 4.26, pz);
-      g.add(folded);
+      pantoGroup.add(folded);
     }
+    g.add(pantoGroup);
   }
 
   g.add(makeContactShadow(4.8, 22.8, 0));
@@ -555,6 +698,14 @@ export function buildRealCoachMesh(livery: CoachLivery = 'LHB_RED'): THREE.Group
   );
   body.position.y = 2.48;
   body.castShadow = true; body.receiveShadow = true;
+  tagInspectPart(body, {
+    id: `coach_body_${livery}`,
+    name: `${livery === 'SHATABDI' ? 'Shatabdi' : livery === 'ICF_BLUE' ? 'ICF' : 'LHB'} Passenger Coach Shell & Windows`,
+    category: 'COACH',
+    description: '23.54m stainless-steel LHB shell with flush polycarbonate windows, sliding vestibule doors & destination board.',
+    focusRadius: 12.5,
+    focusDir: [0.9, 0.24, -0.35],
+  });
   g.add(body);
 
   // Rounded roof crown & twin RMPU AC pods
@@ -562,22 +713,54 @@ export function buildRealCoachMesh(livery: CoachLivery = 'LHB_RED'): THREE.Group
   for (const az of [-6.4, 6.4]) {
     const rmpu = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.22, 2.4), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5 }));
     rmpu.position.set(0, 4.16, az);
+    tagInspectPart(rmpu, {
+      id: `coach_rmpu_${az < 0 ? 'F' : 'R'}`,
+      name: 'Roof-Mounted Package AC (RMPU)',
+      category: 'ROOF',
+      description: 'Twin 7-ton HVAC rooftop climate module delivering filtered airflow along the saloon duct.',
+      focusRadius: 3.8,
+      focusDir: [0.68, 0.65, 0.32],
+    });
     g.add(rmpu);
   }
 
   // Underframe equipment & FIAT 2-axle bogies with 8 flanged wheels
   const under = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.52, 9.5), dark);
   under.position.set(0, 0.88, 0);
+  tagInspectPart(under, {
+    id: 'coach_underbody_tanks',
+    name: 'Underframe Water, Bio-Toilet & Air Brake Tanks',
+    category: 'UNDERBODY',
+    description: 'Stainless pressurized water tanks, distributor brake valve manifold & battery inverter cradle.',
+    focusRadius: 5.5,
+    focusDir: [0.94, 0.14, 0.28],
+  });
   g.add(under);
   for (const bz of [-7.6, 7.6]) {
-    const bogie = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.48, 3.4), dark);
-    bogie.position.set(0, 0.62, bz); bogie.castShadow = true;
+    const bogie = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.38, 3.4), dark);
+    bogie.position.set(0, 0.72, bz); bogie.castShadow = true;
+    tagInspectPart(bogie, {
+      id: `coach_fiat_bogie_${bz < 0 ? 'F' : 'R'}`,
+      name: `FIAT High-Speed Coach Bogie (${bz < 0 ? 'Leading' : 'Trailing'})`,
+      category: 'UNDERBODY',
+      description: 'Eurofima-derived Y-frame FIAT bogie rated for 160 km/h with coil springs, yaw dampers & brake calipers.',
+      focusRadius: 3.8,
+      focusDir: [0.92, 0.22, bz < 0 ? -0.3 : 0.3],
+    });
     g.add(bogie);
     for (const wz of [-1.05, 1.05]) {
       for (const wx of [-0.95, 0.95]) {
         const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.16, 12), steel);
         wh.rotation.z = Math.PI / 2;
         wh.position.set(wx, 0.45, bz + wz);
+        tagInspectPart(wh, {
+          id: `coach_wheel_${bz < 0 ? 'F' : 'R'}_${wz}_${wx < 0 ? 'L' : 'R'}`,
+          name: '915mm Disk-Braked Coach Wheelset',
+          category: 'UNDERBODY',
+          description: 'Solid forged steel coach wheel fitted with axle-mounted brake discs & WSP speed sensors.',
+          focusRadius: 2.2,
+          focusDir: [wx < 0 ? -0.94 : 0.94, 0.22, 0.25],
+        });
         g.add(wh);
       }
     }
@@ -586,6 +769,14 @@ export function buildRealCoachMesh(livery: CoachLivery = 'LHB_RED'): THREE.Group
   // Compact vestibule diaphragm between coaches (only extends 0.35m from ends — never bulky)
   const vest = new THREE.Mesh(new THREE.BoxGeometry(1.05, 2.15, 23.45), dark);
   vest.position.set(0, 2.25, 0);
+  tagInspectPart(vest, {
+    id: 'coach_vestibule_coupler',
+    name: 'Flexible Vestibule Gangway & CBC Coupler',
+    category: 'COACH',
+    description: 'Weather-sealed rubber inter-coach passenger corridor above an anti-climbing Center Buffer Coupler.',
+    focusRadius: 3.5,
+    focusDir: [0.75, 0.22, 0.62],
+  });
   g.add(vest);
 
   g.add(makeContactShadow(4.6, 23.2, 0));
@@ -630,29 +821,69 @@ export function buildLhbGeneratorCarMesh(): THREE.Group {
   );
   body.position.y = 2.48;
   body.castShadow = true; body.receiveShadow = true;
+  tagInspectPart(body, {
+    id: 'eog_power_car_body',
+    name: 'LHB EOG Power & Guard Car',
+    category: 'COACH',
+    description: 'Head-on-generation twin 500 kVA diesel alternator power car & Train Manager brake van.',
+    focusRadius: 12.5,
+    focusDir: [0.9, 0.24, -0.35],
+  });
   g.add(body);
 
   g.add(buildCoachRoofCrownMesh(roofMat));
   for (const rz of [-5.4, 5.4]) {
     const rad = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.14, 2.1), dark);
     rad.position.set(0, 4.14, rz);
+    tagInspectPart(rad, {
+      id: `eog_radiator_${rz < 0 ? 'F' : 'R'}`,
+      name: 'Generator Exhaust & Roof Cooling Louvers',
+      category: 'ROOF',
+      description: 'Exhaust silencer stack & cooling fan louvers for onboard 750V 3-phase train supply.',
+      focusRadius: 3.8,
+      focusDir: [0.68, 0.65, 0.32],
+    });
     g.add(rad);
   }
 
   for (const bz of [-7.6, 7.6]) {
-    const bogie = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.48, 3.4), dark);
-    bogie.position.set(0, 0.62, bz); bogie.castShadow = true;
+    const bogie = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.38, 3.4), dark);
+    bogie.position.set(0, 0.72, bz); bogie.castShadow = true;
+    tagInspectPart(bogie, {
+      id: `eog_bogie_${bz < 0 ? 'F' : 'R'}`,
+      name: 'FIAT Generator Car Bogie',
+      category: 'UNDERBODY',
+      description: 'Heavy-duty FIAT bogie supporting diesel generator sets & guard compartment.',
+      focusRadius: 3.8,
+      focusDir: [0.92, 0.22, bz < 0 ? -0.3 : 0.3],
+    });
     g.add(bogie);
     for (const wz of [-1.05, 1.05]) {
       for (const wx of [-0.95, 0.95]) {
         const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.16, 12), steel);
         wh.rotation.z = Math.PI / 2; wh.position.set(wx, 0.45, bz + wz);
+        tagInspectPart(wh, {
+          id: `eog_wheel_${bz < 0 ? 'F' : 'R'}_${wz}_${wx < 0 ? 'L' : 'R'}`,
+          name: '915mm Disk-Braked Wheelset',
+          category: 'UNDERBODY',
+          description: 'Broad-gauge forged wheelset with disc brakes.',
+          focusRadius: 2.2,
+          focusDir: [wx < 0 ? -0.94 : 0.94, 0.22, 0.25],
+        });
         g.add(wh);
       }
     }
   }
   const vest = new THREE.Mesh(new THREE.BoxGeometry(1.05, 2.15, 23.45), dark);
   vest.position.set(0, 2.25, 0);
+  tagInspectPart(vest, {
+    id: 'eog_vestibule',
+    name: 'Inter-Coach Vestibule & Coupler',
+    category: 'COACH',
+    description: 'Gangway connection and CBC coupler between power car and passenger coaches.',
+    focusRadius: 3.5,
+    focusDir: [0.75, 0.22, 0.62],
+  });
   g.add(vest, makeContactShadow(4.6, 23.2, 0));
   return g;
 }

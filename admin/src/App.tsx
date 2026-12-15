@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { adminApi } from './api';
 import { GameApp } from './game/GameApp';
+import { IntroSplash } from './game/IntroSplash';
 import type {
   DashboardResponse,
   ImportTimetableResponse,
@@ -60,6 +61,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export function App() {
+  const [introDone, setIntroDone] = useState(false);
   const [viewMode, setViewMode] = useState<'GAME' | 'ADMIN'>('GAME');
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
@@ -97,7 +99,12 @@ export function App() {
   }, [refreshAll, viewMode]);
 
   if (viewMode === 'GAME') {
-    return <GameApp onOpenAdmin={() => setViewMode('ADMIN')} />;
+    return (
+      <>
+        <GameApp onOpenAdmin={() => setViewMode('ADMIN')} introDone={introDone} />
+        {!introDone && <IntroSplash onComplete={() => setIntroDone(true)} />}
+      </>
+    );
   }
 
   async function handleImportSubmit() {
@@ -145,12 +152,25 @@ export function App() {
   return (
     <div className="layout">
       <header className="header">
-        <div>
-          <h1>Indian Railway Train Simulator — Content & Verification Admin</h1>
-          <p className="subtitle">
-            Phase 0–2 Operations Workbench • Corridor: New Delhi (NDLS) → Amritsar (ASR) •
-            Service: 12497
-          </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <img
+            src="/images/railverse-logo-sm.jpg"
+            alt="RAILVERSE INDIA"
+            style={{
+              height: '44px',
+              width: 'auto',
+              aspectRatio: '2 / 1',
+              objectFit: 'contain',
+              borderRadius: '8px',
+              flex: 'none',
+            }}
+          />
+          <div>
+            <h1>RAILVERSE INDIA — Content &amp; Verification Admin</h1>
+            <p className="subtitle">
+              The Ultimate Indian Railway Simulator • Corridor: New Delhi (NDLS) → Amritsar (ASR)
+            </p>
+          </div>
         </div>
         <div className="btn-row" style={{ marginBottom: 0 }}>
           <button type="button" className="btn btn-primary" onClick={() => setViewMode('GAME')}>

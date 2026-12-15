@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildStationNpcs } from './npcBuilder';
+import { buildStationNpcs, type PassengerCrowdVisualState } from './npcBuilder';
 import { stationNames } from './stationNames';
 import { loadStationPropModels } from './trainModels';
 import { buildIndianVehicle, type VehicleHandles } from './world/roadTrafficSystem';
@@ -261,7 +261,7 @@ export interface StationRig {
   setStation: (code: string, info?: StationBoardInfo) => void;
   /** rolling-stock models used for trains standing at the other platforms */
   setModels: (m: YardModels) => void;
-  update: (dt: number, doorsOpen: boolean, darknessFactor?: number) => void;
+  update: (dt: number, doorsOpen: boolean, darknessFactor?: number, crowd?: PassengerCrowdVisualState) => void;
   dispose: () => void;
 }
 
@@ -1494,10 +1494,10 @@ export function buildStation(): StationRig {
     group: g,
     setStation,
     setModels,
-    update: (dt: number, doorsOpen: boolean, darknessFactor = 0) => {
+    update: (dt: number, doorsOpen: boolean, darknessFactor = 0, crowd?: PassengerCrowdVisualState) => {
       windClock += dt;
       treeLib.updateWind(windClock);
-      npcSystem.update(dt, doorsOpen);
+      npcSystem.update(dt, doorsOpen, crowd);
       const step = Math.min(0.05, dt);
       lampGlowMat.emissiveIntensity = 0.2 + darknessFactor * 2.2;
       cityWindowGlowMat.emissiveIntensity = darknessFactor * 1.15;

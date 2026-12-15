@@ -1,4 +1,6 @@
 import type {
+  CareerMissionRecord,
+  CareerProfileResponse,
   DashboardResponse,
   GameResultRecord,
   GameSessionRecord,
@@ -97,6 +99,7 @@ export const adminApi = {
     trainNumber: string;
     routeId: string;
     scenarioId: string;
+    missionId?: string;
   }) =>
     withFallback(
       () =>
@@ -151,5 +154,58 @@ export const adminApi = {
           return JSON.parse(text) as { results: GameResultRecord[] };
         }),
       () => standaloneIndiaApi.getUserResults(userId),
+    ),
+  getCareerProfile: (userId = 'pilot-browser') =>
+    withFallback(
+      () =>
+        requestJson<CareerProfileResponse>('/career/profile', {
+          headers: { 'Content-Type': 'application/json', 'x-user-id': userId },
+        }),
+      () => standaloneIndiaApi.getCareerProfile(userId),
+    ),
+  validateCareerMission: (missionId: string, userId = 'pilot-browser') =>
+    withFallback(
+      () =>
+        requestJson<{ ok: boolean; mission: CareerMissionRecord }>(`/career/missions/${encodeURIComponent(missionId)}/validate`, {
+          method: 'POST',
+          body: JSON.stringify({ userId }),
+        }),
+      () => standaloneIndiaApi.validateCareerMission(missionId, userId),
+    ),
+  redeemRewardPoints: (points: number, userId = 'pilot-browser') =>
+    withFallback(
+      () =>
+        requestJson<CareerProfileResponse>('/career/rewards/redeem', {
+          method: 'POST',
+          body: JSON.stringify({ userId, points }),
+        }),
+      () => standaloneIndiaApi.redeemRewardPoints(points, userId),
+    ),
+  validateSimulatorAccess: (userId = 'pilot-browser') =>
+    withFallback(
+      () =>
+        requestJson<{ allowed: boolean; status: string; reason: string }>('/career/subscription/validate', {
+          method: 'POST',
+          body: JSON.stringify({ userId }),
+        }),
+      () => standaloneIndiaApi.validateSimulatorAccess(userId),
+    ),
+  checkoutPremium: (paymentMethod: string, userId = 'pilot-browser') =>
+    withFallback(
+      () =>
+        requestJson<CareerProfileResponse>('/career/subscription/checkout', {
+          method: 'POST',
+          body: JSON.stringify({ userId, paymentMethod }),
+        }),
+      () => standaloneIndiaApi.checkoutPremium(paymentMethod, userId),
+    ),
+  setSubscriptionMode: (status: 'FREE' | 'TRIAL_ACCESS' | 'PREMIUM_ACTIVE', userId = 'pilot-browser') =>
+    withFallback(
+      () =>
+        requestJson<CareerProfileResponse>('/career/subscription/mode', {
+          method: 'POST',
+          body: JSON.stringify({ userId, status }),
+        }),
+      () => standaloneIndiaApi.setSubscriptionMode(status, userId),
     ),
 };

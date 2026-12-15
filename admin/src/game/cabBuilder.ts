@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tagInspectPart } from './cameraController';
 import type { SignalAspect } from './simulation';
 import type { CollisionWarningLevel } from './world/signalTypes';
 
@@ -23,6 +24,7 @@ export interface CabTelemetry {
   nextStopEta: string;
   nextStopDep: string;
   progressPct: number;
+  rainLevel?: number;
 }
 
 export interface CabRig {
@@ -115,6 +117,14 @@ export function buildCabInterior(): CabRig {
     keep(new THREE.MeshBasicMaterial({ map: clockTex })),
   );
   clockFace.position.set(0.08, 3.38, -9.805);
+  tagInspectPart(clockFace, {
+    id: 'cab_clock',
+    name: 'Loco Pilot Synchronized IST Clock',
+    category: 'CABIN',
+    description: 'Simulation-locked analog + IST digital railway clock synchronized to timetable.',
+    focusRadius: 0.75,
+    focusDir: [0, 0.05, 1],
+  });
   group.add(clockFace);
 
   // Twin Rotating Corner Cab Fans
@@ -182,6 +192,14 @@ export function buildCabInterior(): CabRig {
   const leftFace = new THREE.Mesh(keep(new THREE.PlaneGeometry(1.55, 0.24)), keep(new THREE.MeshBasicMaterial({ map: gaugeTex })));
   leftFace.position.set(-0.62, 2.71, -9.45);
   leftFace.rotation.x = -0.35;
+  tagInspectPart(leftFace, {
+    id: 'cab_gauges',
+    name: 'Air Brake BP/MR Gauges & Speedometer',
+    category: 'CABIN',
+    description: 'Twin duplex pneumatic brake pipe (5.0 bar) & main reservoir (8.0 bar) gauges with speed dial.',
+    focusRadius: 1.05,
+    focusDir: [0, 0.45, 0.88],
+  });
   group.add(leftFace);
 
   // Handwheel & Radio Walkie-Talkie on Left Desk
@@ -202,6 +220,14 @@ export function buildCabInterior(): CabRig {
   const mfdScreen = new THREE.Mesh(keep(new THREE.PlaneGeometry(0.54, 0.27)), keep(new THREE.MeshBasicMaterial({ map: mfdTex })));
   mfdScreen.position.set(0.68, 2.74, -9.44);
   mfdScreen.rotation.x = -0.58;
+  tagInspectPart(mfdScreen, {
+    id: 'cab_mfd',
+    name: 'Multi-Function Cab Display (MFD)',
+    category: 'CABIN',
+    description: 'Live speedometer, tractive effort bar, signal aspect, next station & route progress monitor.',
+    focusRadius: 0.75,
+    focusDir: [0, 0.45, 0.88],
+  });
   group.add(mfdScreen);
 
   // Physical Interactive Controls (Throttle, Train Brake, Reverser, E-Brake Mushroom, Horn, Headlight Switch, Vigilance Lamp)
@@ -213,6 +239,14 @@ export function buildCabInterior(): CabRig {
   const thrKnob = new THREE.Mesh(keep(new THREE.BoxGeometry(0.1, 0.038, 0.05)), consoleBlue);
   thrKnob.position.y = 0.18;
   throttlePivot.add(thrStick, thrKnob);
+  tagInspectPart(throttlePivot, {
+    id: 'cab_throttle',
+    name: 'Master Controller (Throttle Notch)',
+    category: 'CABIN',
+    description: 'Notched 3-phase traction & regenerative braking master handle operated by right hand.',
+    focusRadius: 0.65,
+    focusDir: [-0.35, 0.45, 0.82],
+  });
   group.add(throttlePivot);
 
   const brakePivot = new THREE.Group();
@@ -223,6 +257,14 @@ export function buildCabInterior(): CabRig {
   const brkKnob = new THREE.Mesh(keep(new THREE.BoxGeometry(0.1, 0.038, 0.05)), redMat);
   brkKnob.position.y = 0.18;
   brakePivot.add(brkStick, brkKnob);
+  tagInspectPart(brakePivot, {
+    id: 'cab_train_brake',
+    name: 'A9 Automatic Train Brake Valve',
+    category: 'CABIN',
+    description: 'Graduated self-lapping twin-pipe air brake valve venting brake pipe pressure across coaches.',
+    focusRadius: 0.65,
+    focusDir: [0.25, 0.45, 0.85],
+  });
   group.add(brakePivot);
 
   const reverserPivot = new THREE.Group();
@@ -233,6 +275,14 @@ export function buildCabInterior(): CabRig {
   const revKnob = new THREE.Mesh(keep(new THREE.SphereGeometry(0.024, 8, 8)), darkTrim);
   revKnob.position.y = 0.13;
   reverserPivot.add(revBar, revKnob);
+  tagInspectPart(reverserPivot, {
+    id: 'cab_reverser',
+    name: 'Brass Reverser Key & Direction Handle',
+    category: 'CABIN',
+    description: 'Forward / Neutral / Reverse traction interlocking key.',
+    focusRadius: 0.55,
+    focusDir: [0.3, 0.45, 0.84],
+  });
   group.add(reverserPivot);
 
   // Emergency Brake Red Mushroom Button
@@ -242,6 +292,14 @@ export function buildCabInterior(): CabRig {
   const ebrakeCap = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.038, 0.038, 0.035, 12)), ebrakeCapMat);
   ebrakeCap.name = 'ebrakeCap';
   ebrakeCap.position.set(0.42, 2.65, -9.16);
+  tagInspectPart(ebrakeCap, {
+    id: 'cab_ebrake',
+    name: 'Emergency Brake Plunger',
+    category: 'CABIN',
+    description: 'Immediate full-vent emergency valve cutting traction and dumping BP pressure.',
+    focusRadius: 0.55,
+    focusDir: [0, 0.5, 0.86],
+  });
   group.add(ebrakeBase, ebrakeCap);
 
   // Horn Lever & Headlight Rotary Switch
@@ -329,6 +387,40 @@ export function buildCabInterior(): CabRig {
   const wiperLeft = buildWiper(-0.88, Math.PI / 2 - 0.12);
   const wiperRight = buildWiper(0.88, -Math.PI / 2 + 0.12);
 
+  // Subtle animated rain-droplet glass film across left/right windshields during monsoon/rain
+  const rainTex = keep(
+    makeTex(128, 128, (c) => {
+      c.clearRect(0, 0, 128, 128);
+      for (let i = 0; i < 90; i++) {
+        const x = (i * 47) % 124;
+        const y = (i * 83) % 120;
+        const len = 6 + (i % 9);
+        c.strokeStyle = i % 3 === 0 ? 'rgba(224,242,254,0.68)' : 'rgba(186,230,253,0.42)';
+        c.lineWidth = 1.4;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x + 1.5, y + len);
+        c.stroke();
+      }
+    }),
+  );
+  rainTex.wrapS = rainTex.wrapT = THREE.RepeatWrapping;
+  const rainGlassMat = keep(
+    new THREE.MeshBasicMaterial({
+      map: rainTex,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  for (const gx of [-0.9, 0.86]) {
+    const pane = new THREE.Mesh(keep(new THREE.PlaneGeometry(1.48, 1.18)), rainGlassMat);
+    pane.position.set(gx, 3.24, -9.97);
+    pane.raycast = () => {};
+    group.add(pane);
+  }
+
   // Cab dome light
   const cabLight = new THREE.PointLight(0xf8fafc, 2.8, 6.0);
   cabLight.position.set(0.1, 3.85, -8.5);
@@ -368,7 +460,8 @@ export function buildCabInterior(): CabRig {
     leftElbow.rotation.x = -0.14 + st.brake * 0.24;
     leftElbow.rotation.y = st.reverser === -1 ? 0.15 : 0.04;
 
-    // 3. Wipers
+    // 3. Wipers & Rain on windshield glass
+    const rainLv = Math.max(0, Math.min(1, st.rainLevel ?? 0));
     if (st.wipersOn) {
       wiperPhase += st.dt * 3.8;
       const sweep = (Math.sin(wiperPhase) * 0.5 + 0.5) * 1.1;
@@ -377,6 +470,14 @@ export function buildCabInterior(): CabRig {
     } else {
       wiperLeft.rotation.z += (Math.PI / 2 - 0.12 - wiperLeft.rotation.z) * Math.min(1, st.dt * 8);
       wiperRight.rotation.z += (-Math.PI / 2 + 0.12 - wiperRight.rotation.z) * Math.min(1, st.dt * 8);
+    }
+    if (rainLv > 0.02) {
+      rainTex.offset.y = (rainTex.offset.y + st.dt * (0.45 + rainLv * 0.7)) % 1;
+      rainTex.offset.x = (rainTex.offset.x + st.dt * (st.speedKmh > 20 ? 0.14 : 0.02)) % 1;
+      const wiperClear = st.wipersOn ? 0.25 : 0.68;
+      rainGlassMat.opacity = rainLv * wiperClear;
+    } else {
+      rainGlassMat.opacity = 0;
     }
 
     // 4. Simulation Analog Clock (hour, minute, second hands + digital simulation clock synced to simTimeSec!)

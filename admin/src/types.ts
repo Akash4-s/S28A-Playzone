@@ -154,7 +154,77 @@ export interface GameSessionRecord {
   trainNumber: string;
   routeId: string;
   scenarioId: string;
+  missionId?: string;
   status: string;
+}
+
+export interface CareerMissionRecord {
+  missionId: string;
+  order: number;
+  title: string;
+  subtitle: string;
+  trainNumber: string;
+  trainName: string;
+  fromCode: string;
+  fromName: string;
+  toCode: string;
+  toName: string;
+  distanceKm: number;
+  scenarioId: 'SCN_IN_CLEAR' | 'SCN_IN_RAIN';
+  rewardPoints: number;
+  minScore: number;
+  unlocked: boolean;
+  completed: boolean;
+  bestScore: number;
+  completionsCount: number;
+}
+
+export interface RewardLedgerEntry {
+  entryId: string;
+  kind: 'MISSION_REWARD' | 'ACHIEVEMENT' | 'REDEEM_DISCOUNT' | 'WELCOME_BONUS';
+  label: string;
+  pointsDelta: number;
+  createdAt: string;
+}
+
+export interface AchievementRecord {
+  id: string;
+  title: string;
+  description: string;
+  rewardPoints: number;
+  unlocked: boolean;
+}
+
+export interface SubscriptionStatusSnapshot {
+  planName: string;
+  status: 'TRIAL_ACCESS' | 'PREMIUM_ACTIVE' | 'FREE';
+  hasFullAccess: boolean;
+  basePriceInr: number;
+  discountPct: number;
+  discountAmountInr: number;
+  finalPriceInr: number;
+  pointsApplied: number;
+  maxRedeemablePoints: number;
+  couponCode: string | null;
+  activatedAt: string | null;
+}
+
+export interface CareerProfileResponse {
+  userId: string;
+  displayName: string;
+  level: number;
+  rankTitle: string;
+  xp: number;
+  nextLevelXp: number;
+  rewardPoints: number;
+  totalEarnedPoints: number;
+  completedMissionsCount: number;
+  totalMissionsCount: number;
+  nextMissionId: string | null;
+  missions: CareerMissionRecord[];
+  achievements: AchievementRecord[];
+  pointsHistory: RewardLedgerEntry[];
+  subscription: SubscriptionStatusSnapshot;
 }
 
 export interface GameResultRecord {

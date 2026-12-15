@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '../icons';
+import { CAMERA_MODE_LIST, type CameraControlState } from '../cameraController';
 import type { CameraMode, DriveMode, ReverserMode, SignallingRegime, SimulationState } from '../simulation';
 import { TOP_SPEED_KMH } from '../simulation';
 import type { TimeOfDayMode, WeatherKind } from '../world/weatherSystem';
@@ -26,6 +27,13 @@ export interface HudActions {
   adjustCruise: (d: number) => void;
   setTimeScale: (v: number) => void;
   switchCamera: () => void;
+  setCameraMode: (m: CameraMode) => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
+  toggleInspectMode: () => void;
+  togglePanTool: () => void;
+  stepCoach: (delta: number) => void;
+  clearInspection: () => void;
   toggleWalk: () => void;
   switchTrack: () => void;
   selectPlatform: (pf: number) => void;
@@ -56,6 +64,7 @@ export interface SimulatorHudProps {
   stations?: Record<string, StationMeta>;
   platformOf: (code: string) => number;
   cameraMode: CameraMode;
+  cameraState?: CameraControlState;
   rake: 'WAP7' | 'VANDE';
   weather: WeatherKind;
   timeOfDay: TimeOfDayMode;
@@ -211,6 +220,13 @@ function SettingsPopover({ hud, muted, rake, weather, timeOfDay, actions, onClos
       <button type="button" className="sim-pop-row" onClick={actions.resetView} title="Reset camera view (Z)"><Icon name="reset" size={18} /> Reset View <kbd>Z</kbd></button>
       <button type="button" className="sim-primary" onClick={actions.finish} title="End and save journey"><Icon name="check" size={18} /> End &amp; Save</button>
       <div className="sim-pop-help">W/S: Throttle · X: Brake · Space: E-Brake · R/F/V: Dir · E: Doors · H: Horn · L: Lights · K: Stop · M: Map</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px', paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.12)' }}>
+        <img src="/images/railverse-logo-sm.jpg" alt="RAILVERSE INDIA" style={{ height: '24px', width: 'auto', aspectRatio: '2 / 1', objectFit: 'contain', borderRadius: '4px', flex: 'none' }} />
+        <div style={{ fontSize: '10px', lineHeight: 1.25, color: 'rgba(226, 232, 240, 0.78)' }}>
+          <strong style={{ color: '#f8fafc', display: 'block' }}>RAILVERSE INDIA</strong>
+          <span>Developed by AK</span>
+        </div>
+      </div>
     </div>
   );
 }
@@ -338,6 +354,159 @@ function ControlsPopover({ p, onClose }: { p: SimulatorHudProps; onClose: () => 
       <button type="button" className="sim-pop-row" onClick={a.toggleCabLight} title="Toggle cab light"><Icon name="cabLight" size={18} /> Cab light</button>
       <button type="button" className="sim-pop-row" onClick={p.onTogglePanels} title="Show or hide HUD panels (U)"><Icon name="eyeOff" size={18} /> {p.panelsHidden ? 'Show' : 'Hide'} HUD <kbd>U</kbd></button>
       <div className="sim-pop-help">W/S: Throttle · X: Brake · Space: E-Brake · R/F/V: Dir · E: Doors · H: Horn · L: Lights · K: Stop · M: Map</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px', paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.12)' }}>
+        <img src="/images/railverse-logo-sm.jpg" alt="RAILVERSE INDIA" style={{ height: '24px', width: 'auto', aspectRatio: '2 / 1', objectFit: 'contain', borderRadius: '4px', flex: 'none' }} />
+        <div style={{ fontSize: '10px', lineHeight: 1.25, color: 'rgba(226, 232, 240, 0.78)' }}>
+          <strong style={{ color: '#f8fafc', display: 'block' }}>RAILVERSE INDIA</strong>
+          <span>Developed by AK</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PassengerPanel({
+  hud,
+  onClose,
+}: {
+  hud: SimulationState;
+  onClose: () => void;
+}) {
+  const [tab, setTab] = useState<'OVERVIEW' | 'COACHES' | 'STATIONS'>('OVERVIEW');
+  const px = hud.passengers;
+
+  return (
+    <div className="rf-pax-panel" role="dialog" aria-label="Passenger & Coach Information">
+      <div className="rf-pax-head">
+        <div>
+          <strong>
+            <Icon name="users" size={16} /> PASSENGER OPERATIONS · {px.stationName || px.stationCode}
+          </strong>
+          <small>
+            {px.onboardCount} / {px.totalCapacity} onboard ({px.occupancyPct}% full) · {px.exchangePhase}
+          </small>
+        </div>
+        <button type="button" onClick={onClose} title="Close passenger panel (P)" aria-label="Close passenger panel">
+          <Icon name="close" size={16} />
+        </button>
+      </div>
+
+      <div className="rf-pax-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'OVERVIEW'} className={tab === 'OVERVIEW' ? 'on' : ''} onClick={() => setTab('OVERVIEW')}>
+          Overview
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'COACHES'} className={tab === 'COACHES' ? 'on' : ''} onClick={() => setTab('COACHES')}>
+          Coaches ({px.coaches.length})
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'STATIONS'} className={tab === 'STATIONS' ? 'on' : ''} onClick={() => setTab('STATIONS')}>
+          Stations ({px.stationHistory.length})
+        </button>
+      </div>
+
+      {tab === 'OVERVIEW' && (
+        <div className="rf-pax-body">
+          <div className="rf-pax-kpis">
+            <div><small>Boarded</small><strong>{px.totalBoarded}</strong></div>
+            <div><small>Onboard</small><strong>{px.onboardCount}</strong></div>
+            <div><small>Alighted</small><strong>{px.totalAlighted}</strong></div>
+            <div><small>Waiting</small><strong>{px.waitingAtCurrentStation}</strong></div>
+            <div><small>Free Cap</small><strong>{px.remainingCapacity}</strong></div>
+            <div><small>Occupancy</small><strong>{px.occupancyPct}%</strong></div>
+          </div>
+
+          <div className="rf-pax-bar-wrap">
+            <span>Train Capacity Fill</span>
+            <span>{px.onboardCount} / {px.totalCapacity}</span>
+          </div>
+          <div className="rf-pax-bar">
+            <i className={px.occupancyPct >= 95 ? 'full' : px.occupancyPct >= 75 ? 'busy' : ''} style={{ width: `${Math.min(100, px.occupancyPct)}%` }} />
+          </div>
+
+          <div className="rf-pax-stn-box">
+            <div className="rf-pax-bar-wrap">
+              <strong>{px.stationName || px.stationCode} ({px.stationCode})</strong>
+              <span className={`rf-pax-phase ${px.exchangePhase.toLowerCase()}`}>{px.exchangePhase}</span>
+            </div>
+            <div className="rf-pax-bar-wrap">
+              <span>Alighting Progress</span>
+              <span>{px.alightedHere} / {px.plannedAlighting} ({px.alightingProgressPct}%)</span>
+            </div>
+            <div className="rf-pax-bar small">
+              <i className="alight" style={{ width: `${px.alightingProgressPct}%` }} />
+            </div>
+            <div className="rf-pax-bar-wrap">
+              <span>Boarding Progress</span>
+              <span>{px.boardedHere} / {px.plannedBoarding} ({px.boardingProgressPct}%)</span>
+            </div>
+            <div className="rf-pax-bar small">
+              <i style={{ width: `${px.boardingProgressPct}%` }} />
+            </div>
+          </div>
+
+          <div className="rf-pax-metrics">
+            <span>Upcoming Demand: <strong>{px.totalUpcomingWaiting}</strong></span>
+            <span>Unboarded / Full: <strong>{px.totalLeftBehind}</strong></span>
+            <span>Door Violations: <strong>{px.metrics.doorViolations}</strong></span>
+            <span>Early Dep: <strong>{px.metrics.earlyDepartures}</strong></span>
+          </div>
+        </div>
+      )}
+
+      {tab === 'COACHES' && (
+        <div className="rf-pax-scroll">
+          {px.coaches.map((c) => (
+            <div key={c.coachIndex} className={`rf-coach-row ${c.passengerBearing ? '' : 'non-pax'}`}>
+              <div className="rf-coach-top">
+                <strong>{c.coachNumber}</strong>
+                <span>{c.label}</span>
+                <em>
+                  {c.passengerBearing
+                    ? `${c.occupiedCount} / ${c.totalCapacity} (${c.occupancyPct}%)`
+                    : 'Non-Passenger'}
+                </em>
+              </div>
+              {c.passengerBearing && (
+                <div className="rf-coach-sub">
+                  <div className="rf-pax-bar small">
+                    <i className={c.occupancyPct >= 95 ? 'full' : c.occupancyPct >= 75 ? 'busy' : ''} style={{ width: `${Math.min(100, c.occupancyPct)}%` }} />
+                  </div>
+                  <small>
+                    Avail {c.availableSeats}
+                    {(c.boardedAtStop > 0 || c.alightedAtStop > 0) && ` · +${c.boardedAtStop} / -${c.alightedAtStop}`}
+                  </small>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === 'STATIONS' && (
+        <div className="rf-pax-scroll">
+          <table className="rf-pax-table">
+            <thead>
+              <tr>
+                <th>Station</th>
+                <th>Boarded</th>
+                <th>Alighted</th>
+                <th>Onboard</th>
+                <th>Left</th>
+              </tr>
+            </thead>
+            <tbody>
+              {px.stationHistory.map((row) => (
+                <tr key={row.stopIndex} className={row.stopIndex === px.activeStopIndex ? 'active' : ''}>
+                  <td>{row.stationCode}</td>
+                  <td>{row.boarded}</td>
+                  <td>{row.alighted}</td>
+                  <td>{row.onboardAfter}</td>
+                  <td>{row.leftBehind}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
@@ -345,8 +514,11 @@ function ControlsPopover({ p, onClose }: { p: SimulatorHudProps; onClose: () => 
 export function SimulatorHud(p: SimulatorHudProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [sigInspectOpen, setSigInspectOpen] = useState(false);
+  const [paxOpen, setPaxOpen] = useState(false);
   const [topMenuOpen, setTopMenuOpen] = useState(false);
+  const [headerHidden, setHeaderHidden] = useState(false);
   const [fold, setFold] = useState<Record<string, boolean>>((): Record<string, boolean> => {
     const mobile = typeof window !== 'undefined' && window.innerWidth <= 960;
     const laptop = typeof window !== 'undefined' && window.innerWidth < 1540;
@@ -373,6 +545,10 @@ export function SimulatorHud(p: SimulatorHudProps) {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'range' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'p' || e.key === 'P') {
+        setPaxOpen((v) => !v);
+        return;
+      }
       const k = Object.entries(KEYS).find(([, v]) => v === e.key)?.[0];
       if (k) toggleFold(k);
     };
@@ -458,9 +634,20 @@ export function SimulatorHud(p: SimulatorHudProps) {
   const hide = p.panelsHidden;
 
   return (
-    <div className="sim-hud rf-hud">
+    <div className={`sim-hud rf-hud ${headerHidden ? 'header-hidden' : ''}`}>
+      {headerHidden && (
+        <button
+          type="button"
+          className="rf-float-toggle"
+          onClick={() => setHeaderHidden(false)}
+          title="Click to show header"
+          aria-label="Show gameplay header"
+        >
+          <img src="/images/railverse-logo-sm.jpg" alt="RAILVERSE INDIA" className="rf-float-logo" />
+        </button>
+      )}
       <div className="rf-top-cluster">
-        <header className="rf-top">
+        <header className={`rf-top ${headerHidden ? 'hidden' : ''}`}>
           <div className="rf-brand">
             <span className="rf-logo"><Icon name="train" size={20} /></span>
           </div>
@@ -491,16 +678,95 @@ export function SimulatorHud(p: SimulatorHudProps) {
             <Icon name={topMenuOpen ? 'close' : 'gamepad'} size={18} />
           </button>
           <div className={`rf-top-btns ${topMenuOpen ? 'open' : ''}`}>
-            <button type="button" className="rf-tb sq rf-mob-cam" onClick={() => { actions.switchCamera(); setTopMenuOpen(false); }} title={`Switch Camera (${p.cameraMode}) (C)`} aria-label="Switch Camera"><Icon name="camera" size={18} /></button>
-            <button type="button" className={`rf-tb sq ${controlsOpen ? 'on' : ''}`} onClick={() => { setControlsOpen((v) => !v); setSettingsOpen(false); setTopMenuOpen(false); }} title="Controls & Shortcuts" aria-label="Controls"><Icon name="gamepad" size={18} /></button>
+            <button type="button" className="rf-tb sq rf-mob-cam" onClick={() => { setCameraOpen((v) => !v); setTopMenuOpen(false); }} title={`Camera & Inspect (${p.cameraMode}) (C)`} aria-label="Camera Studio"><Icon name="camera" size={18} /></button>
+            <button type="button" className={`rf-tb sq ${cameraOpen ? 'on' : ''}`} onClick={() => { setCameraOpen((v) => !v); setControlsOpen(false); setSettingsOpen(false); setPaxOpen(false); setTopMenuOpen(false); }} title={`Cameras & 3D Views (${p.cameraMode}) (1–8, C)`} aria-label="Camera Modes"><Icon name="camera" size={18} /></button>
+            <button type="button" className={`rf-tb sq ${p.cameraState?.inspectMode ? 'on' : ''}`} onClick={() => { actions.toggleInspectMode(); setTopMenuOpen(false); }} title="Train Inspection Mode (I) — Click or double-click any train part" aria-label="Train Inspection Mode"><Icon name="search" size={18} /></button>
+            <button type="button" className={`rf-tb sq ${paxOpen ? 'on' : ''}`} onClick={() => { setPaxOpen((v) => !v); setControlsOpen(false); setSettingsOpen(false); setCameraOpen(false); setTopMenuOpen(false); }} title={`Passengers & Coaches: ${hud.passengers.onboardCount}/${hud.passengers.totalCapacity} (P)`} aria-label="Passenger & Coach Occupancy"><Icon name="users" size={18} /></button>
+            <button type="button" className={`rf-tb sq ${controlsOpen ? 'on' : ''}`} onClick={() => { setControlsOpen((v) => !v); setSettingsOpen(false); setPaxOpen(false); setCameraOpen(false); setTopMenuOpen(false); }} title="Controls & Shortcuts" aria-label="Controls"><Icon name="gamepad" size={18} /></button>
             <button type="button" className={`rf-tb sq ${mapOpen ? 'on' : ''}`} onClick={() => { p.onToggleMap(); setTopMenuOpen(false); }} title="Route Map (M)" aria-label="Route Map"><Icon name="map" size={18} /></button>
-            <button type="button" className={`rf-tb sq ${settingsOpen ? 'on' : ''}`} onClick={() => { setSettingsOpen((v) => !v); setControlsOpen(false); setTopMenuOpen(false); }} title="Settings" aria-label="Settings"><Icon name="settings" size={18} /></button>
+            <button type="button" className={`rf-tb sq ${settingsOpen ? 'on' : ''}`} onClick={() => { setSettingsOpen((v) => !v); setControlsOpen(false); setPaxOpen(false); setCameraOpen(false); setTopMenuOpen(false); }} title="Settings" aria-label="Settings"><Icon name="settings" size={18} /></button>
             <button type="button" className="rf-tb sq exit" onClick={() => { setTopMenuOpen(false); actions.pause(); }} title="Pause / Exit (Esc)" aria-label="Pause or Exit"><Icon name="close" size={18} /></button>
           </div>
+          <button
+            type="button"
+            className="rf-hide-hdr-btn"
+            onClick={() => {
+              setHeaderHidden(true);
+              setTopMenuOpen(false);
+              setControlsOpen(false);
+              setSettingsOpen(false);
+              setPaxOpen(false);
+            }}
+            title="Hide Header"
+            aria-label="Hide gameplay header"
+          >
+            <img src="/images/railverse-logo-sm.jpg" alt="RAILVERSE INDIA" className="rf-hide-logo" />
+            <Icon name="chevDown" size={14} />
+          </button>
         </header>
 
         {controlsOpen && <ControlsPopover p={p} onClose={() => setControlsOpen(false)} />}
         {settingsOpen && <SettingsPopover hud={hud} muted={p.muted} rake={p.rake} weather={p.weather} timeOfDay={p.timeOfDay} actions={actions} onClose={() => setSettingsOpen(false)} />}
+        {paxOpen && <PassengerPanel hud={hud} onClose={() => setPaxOpen(false)} />}
+        {cameraOpen && (
+          <div className="sim-pop rf-pop rf-cam-pop" role="dialog" aria-label="Camera & Inspection Studio">
+            <div className="sim-pop-head">
+              <strong>3D Camera &amp; Inspection</strong>
+              <button type="button" onClick={() => setCameraOpen(false)} title="Close Camera Panel" aria-label="Close Camera Panel"><Icon name="close" size={16} /></button>
+            </div>
+            <div className="rf-cam-grid" role="group" aria-label="Camera Modes">
+              {CAMERA_MODE_LIST.map((cm) => {
+                const camIcon: IconName =
+                  cm.mode === 'CAB' ? 'user' :
+                  cm.mode === 'FRONT' ? 'train' :
+                  cm.mode === 'SIDE' ? 'speed' :
+                  cm.mode === 'REAR' ? 'chevDblLeft' :
+                  cm.mode === 'TOP' ? 'compass' :
+                  cm.mode === 'FREE' ? 'move' :
+                  cm.mode === 'COACH' ? 'users' :
+                  cm.mode === 'CHASE' ? 'camera' :
+                  cm.mode === 'TRACKSIDE' ? 'pin' : 'eye';
+                return (
+                  <button
+                    key={cm.mode}
+                    type="button"
+                    className={`rf-cam-btn ${p.cameraMode === cm.mode ? 'on' : ''}`}
+                    onClick={() => actions.setCameraMode(cm.mode)}
+                    title={`${cm.label}${cm.shortcut ? ` (${cm.shortcut})` : ''}`}
+                  >
+                    <Icon name={camIcon} size={16} />
+                    <span>{cm.short}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                className={`rf-cam-btn ${p.cameraMode === 'WALK' ? 'on' : ''}`}
+                onClick={actions.toggleWalk}
+                title="Walk Platform & Interior (G)"
+              >
+                <Icon name="pin" size={16} />
+                <span>Walk</span>
+              </button>
+            </div>
+            {p.cameraMode === 'COACH' && p.cameraState && (
+              <div className="rf-coach-bar">
+                <button type="button" onClick={() => actions.stepCoach(-1)} title="Previous Coach"><Icon name="chevDblLeft" size={15} /></button>
+                <span>{p.cameraState.coachTitle} ({p.cameraState.coachIdx + 1}/{p.cameraState.coachCount})</span>
+                <button type="button" onClick={() => actions.stepCoach(1)} title="Next Coach"><Icon name="chevDblRight" size={15} /></button>
+              </div>
+            )}
+            <div className="rf-cam-tools">
+              <button type="button" onClick={actions.zoomIn} title="Zoom In (Scroll / Pinch)"><Icon name="zoomIn" size={16} /></button>
+              <button type="button" onClick={actions.zoomOut} title="Zoom Out (Scroll / Pinch)"><Icon name="zoomOut" size={16} /></button>
+              <button type="button" className={p.cameraState?.panTool ? 'on' : ''} onClick={actions.togglePanTool} title="Pan Camera (Shift+Drag / Right-Drag)"><Icon name="move" size={16} /></button>
+              <button type="button" className={p.cameraState?.inspectMode ? 'on' : ''} onClick={actions.toggleInspectMode} title="Toggle Part Inspection (I) · Double-click any train part"><Icon name="search" size={16} /></button>
+              <button type="button" onClick={actions.resetView} title="Reset Camera View (Z)"><Icon name="reset" size={16} /></button>
+              <span className="rf-zoom-pct">{p.cameraState?.zoomPct ?? 100}%</span>
+            </div>
+            <div className="sim-pop-help">Drag: Rotate · Wheel/Pinch: Zoom · Right-Drag/Shift: Pan · Double-Click Part: Focus</div>
+          </div>
+        )}
 
         {!hide && (
           <button
@@ -641,6 +907,7 @@ export function SimulatorHud(p: SimulatorHudProps) {
                 <dt><Icon name="gauge" size={14} /> Limit</dt><dd>{hud.postedSpeedLimitKmh} km/h</dd>
                 <dt><Icon name="alert" size={14} /> Grade</dt><dd>{(hud.currentGradientPerMille / 10).toFixed(1)}%</dd>
                 <dt><Icon name="clock" size={14} /> ETA</dt><dd>{nextEta} IST</dd>
+                <dt><Icon name="users" size={14} /> Pax</dt><dd>{hud.passengers.onboardCount}/{hud.passengers.totalCapacity} ({hud.passengers.occupancyPct}%)</dd>
                 <dt><span className={`dot ${sig}`} /> Signal</dt><dd>{sigText}</dd>
               </dl>
             </section>
@@ -751,7 +1018,49 @@ export function SimulatorHud(p: SimulatorHudProps) {
 
       {!hide && (
         <>
+          {hud.doorsOpen && (hud.passengers.exchangePhase === 'ALIGHTING' || hud.passengers.exchangePhase === 'BOARDING') && (
+            <div className="rf-pax-live" role="status" aria-label="Station Passenger Exchange">
+              <div className="rf-pax-live-head">
+                <span><Icon name="users" size={15} /> {hud.passengers.stationName || hud.passengers.stationCode} · {hud.passengers.exchangePhase}</span>
+                <strong>{hud.passengers.onboardCount} / {hud.passengers.totalCapacity} ({hud.passengers.occupancyPct}%)</strong>
+              </div>
+              <div className="rf-pax-live-bars">
+                <span>Alight {hud.passengers.alightedHere}/{hud.passengers.plannedAlighting}</span>
+                <div className="rf-pax-bar small"><i className="alight" style={{ width: `${hud.passengers.alightingProgressPct}%` }} /></div>
+                <span>Board {hud.passengers.boardedHere}/{hud.passengers.plannedBoarding}</span>
+                <div className="rf-pax-bar small"><i style={{ width: `${hud.passengers.boardingProgressPct}%` }} /></div>
+              </div>
+            </div>
+          )}
+
           {mapOpen && <RouteMapPanel hud={hud} timetable={timetable} stations={stations} open={mapOpen} onClose={p.onToggleMap} fold={!!fold.map} onFold={() => toggleFold('map')} />}
+
+          {/* Floating Inspected Train Part Card (appears when user clicks/double-clicks a real train part) */}
+          {p.cameraState?.inspectedPart && (
+            <div className="rf-inspect-card" role="status" aria-label="Inspected Train Component">
+              <div className="rf-inspect-head">
+                <span className="rf-inspect-cat">{p.cameraState.inspectedPart.category}</span>
+                <strong>{p.cameraState.inspectedPart.name}</strong>
+                <div className="rf-inspect-acts">
+                  <button type="button" onClick={actions.zoomIn} title="Zoom Closer"><Icon name="zoomIn" size={15} /></button>
+                  <button type="button" onClick={actions.zoomOut} title="Zoom Out"><Icon name="zoomOut" size={15} /></button>
+                  <button type="button" onClick={actions.resetView} title="Reset Camera (Z)"><Icon name="reset" size={15} /></button>
+                  <button type="button" onClick={actions.clearInspection} title="Clear Inspection"><Icon name="close" size={15} /></button>
+                </div>
+              </div>
+              <small>{p.cameraState.inspectedPart.description}</small>
+            </div>
+          )}
+
+          {/* Compact Corner Camera Micro-Toolbar (Zoom / Pan / Inspect / Reset / Mode Switcher) */}
+          <div className="rf-cam-micro" role="toolbar" aria-label="Quick Camera Controls">
+            <button type="button" onClick={actions.zoomIn} title="Zoom In"><Icon name="zoomIn" size={16} /></button>
+            <button type="button" onClick={actions.zoomOut} title="Zoom Out"><Icon name="zoomOut" size={16} /></button>
+            <button type="button" className={p.cameraState?.panTool ? 'on' : ''} onClick={actions.togglePanTool} title="Pan Tool (Right-drag / Shift+Drag)"><Icon name="move" size={16} /></button>
+            <button type="button" className={p.cameraState?.inspectMode ? 'on' : ''} onClick={actions.toggleInspectMode} title="Inspect Part Mode (I) · Double-click train part"><Icon name="search" size={16} /></button>
+            <button type="button" onClick={actions.resetView} title="Reset Camera (Z)"><Icon name="reset" size={16} /></button>
+            <button type="button" className={cameraOpen ? 'on' : ''} onClick={() => setCameraOpen((v) => !v)} title={`Camera Modes: ${p.cameraMode}`}><Icon name="camera" size={16} /></button>
+          </div>
 
           <section className={`rf-glass rf-dock ${fold.dock ? 'collapsed' : ''}`} aria-label="Driving controls">
             {chev('dock')}

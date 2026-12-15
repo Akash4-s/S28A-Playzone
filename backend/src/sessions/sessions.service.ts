@@ -1,5 +1,6 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
+import { CareerService } from '../career/career.service';
 import { DataStoreService } from '../storage/data-store.service';
 import { GameResultRecord, GameSessionCheckpoint, GameSessionRecord } from '../common/types';
 
@@ -9,6 +10,7 @@ export interface CreateSessionDto {
   routeId: string;
   scenarioId: string;
   operatingDate?: string;
+  missionId?: string;
 }
 
 export interface CompleteSessionDto {
@@ -21,9 +23,20 @@ export interface CompleteSessionDto {
 
 @Injectable()
 export class SessionsService {
-  constructor(private readonly store: DataStoreService) {}
+  constructor(
+    private readonly store: DataStoreService,
+    private readonly careerService: CareerService,
+  ) {}
 
   createSession(dto: CreateSessionDto): GameSessionRecord {
+    if (dto.missionId) {
+      this.careerService.assertMissionUnlocked(dto.userId, dto.missionId);
+    } else {
+      const access = this.careerService.validateSimulatorAccess(dto.userId);
+      if (!access.allowed) {
+        throw new ForbiddenException(access.reason);
+      }
+    }
     if (dto.routeId.startsWith('IN_') && dto.scenarioId.startsWith('SCN_IN_')) {
       return this.createIndiaSession(dto);
     }
@@ -73,6 +86,7 @@ export class SessionsService {
       timetableVersionId: `india_${dto.routeId}`,
       operatingDate: dto.operatingDate ?? '2026-12-11',
       status: 'ACTIVE',
+      missionId: dto.missionId,
       createdAt: new Date().toISOString(),
       lastCheckpoint: null,
     };
@@ -116,6 +130,14 @@ export class SessionsService {
       completedAt: new Date().toISOString(),
     };
     this.store.gameResults.push(result);
+    this.careerService.recordSessionCompletion(session.userId, {
+      missionId: session.missionId,
+      score: result.score,
+      overspeedViolations: result.overspeedViolations,
+      signalViolations: result.signalViolations,
+      onTimeStops: result.onTimeStops,
+      totalStops: result.totalStops,
+    });
     return result;
   }
 

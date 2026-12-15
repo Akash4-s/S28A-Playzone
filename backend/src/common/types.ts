@@ -218,6 +218,7 @@ export interface GameSessionRecord {
   timetableVersionId: string;
   operatingDate: string;
   status: 'ACTIVE' | 'COMPLETED';
+  missionId?: string;
   createdAt: string;
   lastCheckpoint: GameSessionCheckpoint | null;
 }

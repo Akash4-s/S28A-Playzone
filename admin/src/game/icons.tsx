@@ -5,8 +5,10 @@ export type IconName =
   | 'ebrake' | 'camera' | 'map' | 'volume' | 'mute' | 'pause' | 'play' | 'speed' | 'reset' | 'flag'
   | 'alert' | 'check' | 'info' | 'station' | 'signal' | 'rotate' | 'wiper' | 'cabLight'
   | 'close' | 'settings' | 'plus' | 'minus' | 'chevUp' | 'chevDown' | 'chevDblLeft' | 'chevDblRight' | 'chevronRight'
-  | 'train' | 'clock' | 'eye' | 'eyeOff' | 'pin' | 'gamepad' | 'gauge'
-  | 'power' | 'swap' | 'search' | 'sun' | 'cloudRain';
+  | 'train' | 'clock' | 'eye' | 'eyeOff' | 'pin' | 'gamepad' | 'gauge' | 'users'
+  | 'power' | 'swap' | 'search' | 'sun' | 'cloudRain'
+  | 'star' | 'crown' | 'gift' | 'award' | 'lock' | 'user'
+  | 'move' | 'zoomIn' | 'zoomOut' | 'compass';
 
 const P: Record<IconName, ReactNode> = {
   throttle: (<><path d="M9 19v-7" /><rect x="6" y="5" width="12" height="5" rx="2" /><path d="M5 19h8" /></>),
@@ -55,10 +57,36 @@ const P: Record<IconName, ReactNode> = {
   pin: (<><path d="M12 20.5s6.5-5.8 6.5-11a6.5 6.5 0 0 0-13 0c0 5.2 6.5 11 6.5 11z" /><circle cx="12" cy="9.5" r="2.3" /></>),
   gamepad: (<><rect x="2.5" y="7" width="19" height="10.5" rx="5" /><path d="M7.5 10.2v4.4M5.3 12.4h4.4" /><circle cx="15.8" cy="11.3" r="0.8" fill="currentColor" /><circle cx="18" cy="13.5" r="0.8" fill="currentColor" /></>),
   gauge: (<><path d="M4.5 17.5a8.5 8.5 0 1 1 15 0" /><path d="M12 13.5l3.5-4.5" /></>),
+  users: (<><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><circle cx="16.8" cy="9.5" r="2.3" /><path d="M16.5 14a4.3 4.3 0 0 1 4 4.5" /></>),
   rotate: (<><path d="M20.5 12a8.5 8.5 0 1 1-2.8-6.3" /><path d="M20.5 3.5v5.5h-5.5" /></>),
   wiper: (<><path d="M4 18a10 10 0 0 1 16 0" /><path d="M12 18l5-8" /><circle cx="12" cy="18" r="1.2" /></>),
   cabLight: (<><circle cx="12" cy="12" r="3.8" /><path d="M12 2.5v2.8M12 18.7v2.8M2.5 12h2.8M18.7 12h2.8M5.3 5.3l2 2M16.7 16.7l2 2M5.3 18.7l2-2M16.7 7.3l2-2" /></>),
+  star: (<><polygon points="12 2.5 14.9 8.4 21.4 9.3 16.7 13.9 17.8 20.4 12 17.3 6.2 20.4 7.3 13.9 2.6 9.3 9.1 8.4 12 2.5" /></>),
+  crown: (<><path d="M3 18h18l-1.5-10-4.5 4-3-6-3 6-4.5-4z" /><path d="M4 20.5h16" /></>),
+  gift: (<><rect x="3.5" y="9" width="17" height="4" rx="1" /><rect x="5" y="13" width="14" height="8" rx="1" /><path d="M12 9v12M12 9c-1.5-2.5-4.5-2.8-4.5-1s2.5 1 4.5 1c2 0 4.5.8 4.5-1S13.5 6.5 12 9z" /></>),
+  award: (<><circle cx="12" cy="8.5" r="5.5" /><path d="M8.5 13.5L7 21.5l5-2.5 5 2.5-1.5-8" /></>),
+  lock: (<><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /></>),
+  user: (<><circle cx="12" cy="8" r="4" /><path d="M4.5 20a7.5 7.5 0 0 1 15 0" /></>),
+  move: (<><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" /></>),
+  zoomIn: (<><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2M11 8v6M8 11h6" /></>),
+  zoomOut: (<><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2M8 11h6" /></>),
+  compass: (<><circle cx="12" cy="12" r="9" /><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5" /></>),
 };
+
+export function IndianRailwayCrest({ size = 34 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden="true" focusable="false">
+      <circle cx="20" cy="20" r="18.5" fill="#b91c1c" stroke="#fde047" strokeWidth="1.5" />
+      <circle cx="20" cy="20" r="14.5" fill="none" stroke="rgba(254,240,138,0.55)" strokeWidth="1" strokeDasharray="2.5 2.5" />
+      <rect x="13" y="10" width="14" height="16" rx="3" fill="#f8fafc" />
+      <rect x="13" y="18.5" width="14" height="3.2" fill="#dc2626" />
+      <rect x="14.8" y="12.2" width="4.4" height="4.2" rx="0.8" fill="#1e293b" />
+      <rect x="20.8" y="12.2" width="4.4" height="4.2" rx="0.8" fill="#1e293b" />
+      <circle cx="20" cy="17.2" r="1.3" fill="#facc15" />
+      <path d="M12 28.5h16M14.5 31.5h11" stroke="#fde047" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   return (
