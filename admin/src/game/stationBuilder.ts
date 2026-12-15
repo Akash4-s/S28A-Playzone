@@ -4,6 +4,7 @@ import { stationNames } from './stationNames';
 import { loadStationPropModels } from './trainModels';
 import { buildIndianVehicle, type VehicleHandles } from './world/roadTrafficSystem';
 import { evalHermite } from './world/trackNetwork';
+import { createRealisticTreeLibrary, type TreeSpecies } from './world/realisticTrees';
 
 /** Local frame: station group origin = loco stop point. Center mainline x=0 (UP) & x=6.5 (DN), side platforms & loops on both sides. */
 const PLAT_X = -5.25;
@@ -858,32 +859,31 @@ export function buildStation(): StationRig {
     add(mesh(new THREE.BoxGeometry(0.75, 0.12, 0.25), lampGlowMat, 31.35, 5.8, lz));
   }
 
-  // Sculpted Realistic Foliage Helper for Station Surroundings (No plain lollipop spheres)
-  const leafCols = [0x365314, 0x3f6212, 0x4d7c0f, 0x3b542b, 0x5c6b32];
+  // Realistic Botanical Indian Trees (Branched Trunks, Bark + Bump Textures & Alpha-Cutout Foliage)
+  const treeLib = track(createRealisticTreeLibrary());
+  const stationTreeSpecies: TreeSpecies[] = ['ashoka', 'neem', 'ashoka', 'banyan', 'palm', 'neem'];
   const addSculptedTree = (x: number, z: number, scale = 1.0) => {
+    const pickIdx = Math.abs(Math.round(x * 7 + z * 13)) % stationTreeSpecies.length;
+    const sp = treeLib.species[stationTreeSpecies[pickIdx]];
     const tr = new THREE.Group();
-    const tMat = std(0x523620, 0.95);
-    const lMat = std(leafCols[Math.floor(r() * leafCols.length)], 0.92);
-    const trunk = mesh(new THREE.CylinderGeometry(0.18 * scale, 0.34 * scale, 3.1 * scale, 8), tMat, 0, 1.55 * scale, 0);
-    tr.add(trunk);
-    // Forked limbs + multi-faceted foliage clusters
-    const clusterGeo = new THREE.IcosahedronGeometry(1.45 * scale, 1);
-    const offs: Array<[number, number, number, number]> = [
-      [0, 4.1, 0, 1.15],
-      [0.95, 3.65, 0.45, 0.88],
-      [-0.95, 3.7, -0.4, 0.92],
-      [0.35, 3.8, -0.9, 0.85],
-      [-0.35, 4.85, 0.25, 0.82],
-    ];
-    for (const [ox, oy, oz, sc] of offs) {
-      const lf = mesh(clusterGeo, lMat, ox * scale, oy * scale, oz * scale);
-      lf.scale.set(sc, sc * 0.78, sc);
-      lf.rotation.y = r() * Math.PI;
-      tr.add(lf);
-    }
+    const woodM = new THREE.Mesh(sp.woodGeo, treeLib.barkMat);
+    const leafM = new THREE.Mesh(sp.leafGeo, sp.leafMat);
+    woodM.castShadow = true;
+    woodM.receiveShadow = true;
+    leafM.castShadow = true;
+    leafM.receiveShadow = true;
+    leafM.customDepthMaterial = sp.depthMat;
+    tr.add(woodM, leafM);
+    const s = scale * (0.9 + r() * 0.25);
+    tr.scale.set(s, s * (0.94 + r() * 0.14), s);
+    tr.rotation.y = r() * Math.PI * 2;
     tr.position.set(x, 0, z);
     add(tr);
   };
+  // Station Courtyard & East Park Shade Trees
+  addSculptedTree(-27.2, 16, 0.95);
+  addSculptedTree(-27.2, 174, 1.0);
+  addSculptedTree(46.2, -140, 0.92);
 
   // Detailed Multi-Storey City Buildings (East Side x=50..88 & West Urban Block x=-62..-92) with shop fronts, balconies & lit night windows
   const cityWindowGlowMat = new THREE.MeshStandardMaterial({
@@ -1489,11 +1489,14 @@ export function buildStation(): StationRig {
     }
   });
 
+  let windClock = 0;
   return {
     group: g,
     setStation,
     setModels,
     update: (dt: number, doorsOpen: boolean, darknessFactor = 0) => {
+      windClock += dt;
+      treeLib.updateWind(windClock);
       npcSystem.update(dt, doorsOpen);
       const step = Math.min(0.05, dt);
       lampGlowMat.emissiveIntensity = 0.2 + darknessFactor * 2.2;

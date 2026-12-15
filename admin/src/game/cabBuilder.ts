@@ -510,10 +510,21 @@ export function buildCabInterior(): CabRig {
       mfdCtx.fillStyle = '#fbbf24';
       mfdCtx.fillText(`NEXT ${st.nextStopCode}  ARR ${st.nextStopEta}  DEP ${st.nextStopDep}`, 22, 232);
 
-      mfdCtx.fillStyle = st.aspect === 'STOP' ? '#ef4444' : st.aspect === 'CAUTION' ? '#facc15' : '#22c55e';
+      mfdCtx.fillStyle =
+        st.aspect === 'STOP'
+          ? '#ef4444'
+          : st.aspect === 'CAUTION' || st.aspect === 'FLASHING_YELLOW' || st.aspect === 'PRELIM_CAUTION'
+            ? '#facc15'
+            : '#22c55e';
       mfdCtx.beginPath();
-      mfdCtx.arc(445, 72, 30, 0, Math.PI * 2);
+      mfdCtx.arc(445, 72, 26, 0, Math.PI * 2);
       mfdCtx.fill();
+      if (st.aspect === 'PRELIM_CAUTION') {
+        mfdCtx.fillStyle = '#facc15';
+        mfdCtx.beginPath();
+        mfdCtx.arc(445, 28, 13, 0, Math.PI * 2);
+        mfdCtx.fill();
+      }
       mfdTex.needsUpdate = true;
     }
   };

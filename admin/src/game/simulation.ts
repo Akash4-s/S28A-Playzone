@@ -2,22 +2,33 @@ import type { RouteGraphResponse, TimetableResponse, TrainFormationResponse } fr
 import { biomeForChunkIndex, type WorldBiome } from './world/routeWorldData';
 import { queryLiveGeoContext } from './world/geoProjection';
 import type { LiveGeoContext } from './world/geoTypes';
-import { RailwaySignalAndWarningController } from './world/signalSystem';
-import { DEFAULT_SIM_CONFIG } from './world/simulationConfig';
-import type { CollisionWarningStatus } from './world/signalTypes';
+import { RailwaySignalAndWarningController, type StopAnchor, type TrackedTrainSnapshot } from './world/signalSystem';
+import { DEFAULT_SIM_CONFIG, type SignallingRegime } from './world/simulationConfig';
+import type {
+  CollisionWarningStatus,
+  PlatformSelection,
+  SignalAspect as WorldSignalAspect,
+  SignalInspectionSnapshot,
+  TrackLineId,
+} from './world/signalTypes';
 
 export type ReverserMode = -1 | 0 | 1;
 export type CameraMode = 'CAB' | 'CHASE' | 'TRACKSIDE' | 'DRONE' | 'WALK';
-export type SignalAspect = 'PROCEED' | 'CAUTION' | 'STOP';
+export type SignalAspect = WorldSignalAspect;
+export type { SignallingRegime, SignalInspectionSnapshot, TrackLineId };
 export type StopPhase = 'EN_ROUTE' | 'APPROACHING' | 'IN_ZONE' | 'DOORS_OPEN' | 'READY' | 'OVERSHOT';
 
 export interface AiTrainEntity {
   id: string;
   name: string;
-  direction: 1 | -1; // +1 same direction, -1 oncoming opposite track
+  trackId: TrackLineId;
+  direction: 1 | -1; // +1 same direction (UP), -1 opposite direction (DN)
   distanceMeters: number;
   speedMps: number;
+  baseSpeedMps: number;
+  lengthMeters: number;
   aspect: SignalAspect;
+  signalReason?: string;
 }
 
 export type DriveMode = 'NORMAL' | 'FAST' | 'SLOW' | 'CRUISE';
@@ -80,11 +91,17 @@ export interface SimulationState {
   } | null;
   weatherLabel: string;
   currentGradientPerMille: number;
+  signallingRegime: SignallingRegime;
+  playerTrackId: TrackLineId;
+  playerTargetPlatform: PlatformSelection;
   nextSignalAspect: SignalAspect;
   nextSignalDistanceMeters: number;
   signalInstruction: string;
   signalTargetSpeedKmh: number;
   sharedTrackObstacleDistM: number | null;
+  sharedTrackClosingMps: number;
+  sharedTrackImpactZone: 'FRONT' | 'REAR';
+  signalInspection: SignalInspectionSnapshot;
   warning: CollisionWarningStatus;
   bpPressureBar: number;
   mrPressureBar: number;
@@ -92,6 +109,8 @@ export interface SimulationState {
   coachCouplerOffsets: number[];
   collisionImpactSpeedKmh: number;
   collisionSeverity: 'NONE' | 'MINOR' | 'MODERATE' | 'SEVERE';
+  collisionImpactZone: 'NONE' | 'FRONT' | 'REAR';
+  collisionCoachJoltYaw: number[];
   collisionShake: number;
   nextStopIndex: number;
   stopPhase: StopPhase;
@@ -146,7 +165,10 @@ export class TrainSimulatorEngine {
   private readonly aeroCoeff: number;
   private readonly edgeCumStartMeters: number[] = [];
   private readonly totalRouteMeters: number;
-  private readonly signalController = new RailwaySignalAndWarningController(DEFAULT_SIM_CONFIG);
+  private readonly signalController: RailwaySignalAndWarningController;
+  private readonly playerLengthMeters: number;
+  private readonly obstructedBlockIds: Set<string> = new Set();
+  private externalTraffic: TrackedTrainSnapshot[] = [];
   private readonly coachCouplerVels: number[] = Array(8).fill(0);
   private overspeedCooldown = 0;
   private spadCooldown = 0;
@@ -184,20 +206,52 @@ export class TrainSimulatorEngine {
       this.edgeCumStartMeters.push(cum);
       cum += e.lengthMeters;
     }
-    this.totalRouteMeters = cum;
+    this.totalRouteMeters = Math.max(2400, cum);
+    this.playerLengthMeters = Math.max(120, formation.vehicles.reduce((sum, v) => sum + (v.spec?.lengthMeters ?? 23), 0));
+
+    const stopAnchors: StopAnchor[] = timetable.stops.map((st) => ({
+      stationCode: st.stationCode,
+      stationName: st.stationCode,
+      distanceMeters: st.distanceFromOriginKm * 1000,
+      platform: 2,
+      scheduledStop: true,
+    }));
+    this.signalController = new RailwaySignalAndWarningController(
+      {
+        braking: { ...DEFAULT_SIM_CONFIG.braking },
+        signals: { ...DEFAULT_SIM_CONFIG.signals },
+        coaches: { ...DEFAULT_SIM_CONFIG.coaches },
+      },
+      undefined,
+      this.totalRouteMeters,
+      stopAnchors,
+    );
 
     const aiTrains: AiTrainEntity[] = [];
-    // keep AI traffic inside the route (short journeys) and never right at the start platform
-    const aiStart = (d: number) => (cum > 12000 ? 4000 + (d % Math.max(1000, cum - 8000)) : 4000);
+    // Spawn same-direction AI trains far ahead (>= 18 km in open corridor) so initial blocks are clear
+    const safeMinUp = Math.min(this.totalRouteMeters * 0.65, 22_000);
     for (let i = 0; i < aiCount; i++) {
       const oncoming = i % 2 === 0;
+      const upPos =
+        this.totalRouteMeters > safeMinUp + 4000
+          ? safeMinUp + ((i * 42_000) % Math.max(2000, this.totalRouteMeters - safeMinUp - 2000))
+          : this.totalRouteMeters * 0.72;
+      const dnPos = Math.min(
+        this.totalRouteMeters - 800,
+        6500 + ((i * 38_000) % Math.max(2000, this.totalRouteMeters - 7500)),
+      );
+      const baseSpd = oncoming ? 26 : 19;
       aiTrains.push({
         id: `AI_${12000 + i * 17}`,
         name: oncoming ? `AI Express ${12000 + i * 17} (Down)` : `AI Freight ${54000 + i * 11}`,
+        trackId: oncoming ? 'DN' : 'UP',
         direction: oncoming ? -1 : 1,
-        distanceMeters: aiStart(oncoming ? 18000 + i * 65000 : 8000 + i * 75000),
-        speedMps: oncoming ? 26 : 19,
+        distanceMeters: oncoming ? dnPos : upPos,
+        speedMps: baseSpd,
+        baseSpeedMps: baseSpd,
+        lengthMeters: oncoming ? 240 : 480,
         aspect: 'PROCEED',
+        signalReason: 'Route clear',
       });
     }
 
@@ -240,11 +294,43 @@ export class TrainSimulatorEngine {
       activeBridge: null,
       weatherLabel: 'SUNNY · MORNING',
       currentGradientPerMille: graph.edges[0]?.gradientPerMille ?? 0,
+      signallingRegime: DEFAULT_SIM_CONFIG.signals.regime,
+      playerTrackId: 'UP',
+      playerTargetPlatform: 2,
       nextSignalAspect: 'PROCEED',
-      nextSignalDistanceMeters: 800,
+      nextSignalDistanceMeters: 85,
       signalInstruction: 'Proceed up to permitted speed',
       signalTargetSpeedKmh: graph.edges[0]?.maxSpeedKmh ?? 110,
       sharedTrackObstacleDistM: null,
+      sharedTrackClosingMps: 0,
+      sharedTrackImpactZone: 'FRONT',
+      signalInspection: {
+        regime: DEFAULT_SIM_CONFIG.signals.regime,
+        activeSignal: {
+          id: `SIG_${timetable.stops[0]?.stationCode ?? 'ORIG'}_UP_STRT`,
+          role: 'STARTER',
+          trackId: 'UP',
+          direction: 1,
+          distanceMeters: 85,
+          protectedBlockId: 'BLK_UP_001',
+          nextBlockId: 'BLK_UP_002',
+          nextSignalId: null,
+          stationCode: timetable.stops[0]?.stationCode ?? null,
+          aspect: 'PROCEED',
+          lamps: { red: false, yellow: false, yellowTop: false, green: true, flashing: false, routeFeather: false },
+          routeLocked: false,
+          routeStatus: 'CLEAR_MAIN',
+          pointPosition: 'NORMAL',
+          approachingTrainId: 'PLAYER',
+          currentBlockOccupancy: 'CLEAR',
+          nextBlockStatus: 'CLEAR',
+          reason: 'Initial block clear',
+        },
+        upcomingSignals: [],
+        occupiedBlocksCount: 0,
+        totalBlocksCount: this.signalController.occupancy.blocks.length,
+        lastUpdatedAtSec: startSec,
+      },
       warning: {
         level: 0,
         label: 'CLEAR',
@@ -263,6 +349,8 @@ export class TrainSimulatorEngine {
       coachCouplerOffsets: Array(8).fill(0),
       collisionImpactSpeedKmh: 0,
       collisionSeverity: 'NONE',
+      collisionImpactZone: 'NONE',
+      collisionCoachJoltYaw: Array(8).fill(0),
       collisionShake: 0,
       nextStopIndex: 1, // Stop 0 is NDLS origin; target first intermediate stop SNP
       stopPhase: 'READY', // At NDLS origin ready for 06:40 departure
@@ -290,12 +378,50 @@ export class TrainSimulatorEngine {
     return near < 1200 ? 1 : near < 2200 ? 1 + ((near - 1200) / 1000) * (OPEN_RUN_SCALE - 1) : OPEN_RUN_SCALE;
   }
 
+  public setSignallingRegime(regime: SignallingRegime): void {
+    this.state.signallingRegime = regime;
+    this.signalController.setSignallingRegime(regime);
+  }
+
+  public setPlayerTrackContext(trackId: TrackLineId, targetPf: PlatformSelection): void {
+    this.state.playerTrackId = trackId;
+    this.state.playerTargetPlatform = targetPf;
+  }
+
+  public setExternalTraffic(trains: TrackedTrainSnapshot[]): void {
+    this.externalTraffic = trains;
+  }
+
+  public setPointMismatch(stationCode: string, mismatched: boolean): void {
+    this.signalController.trackNetwork.setPointMismatch(stationCode, mismatched);
+  }
+
+  public setBlockObstructed(blockId: string, obstructed: boolean): void {
+    if (obstructed) this.obstructedBlockIds.add(blockId);
+    else this.obstructedBlockIds.delete(blockId);
+  }
+
+  public getSignalController(): RailwaySignalAndWarningController {
+    return this.signalController;
+  }
+
   /** After an accident: clear wreckage/overshoot, back train safely behind signal, and allow cautious restart. */
   public clearAccident(): void {
     const s = this.state;
     if (!s.accident) return;
-    const blocker = s.aiTrains.filter((a) => a.direction === 1 && a.distanceMeters > s.distanceMeters - 500).sort((a, b) => a.distanceMeters - b.distanceMeters)[0];
-    if (blocker) blocker.distanceMeters = Math.min(this.totalRouteMeters - 500, blocker.distanceMeters + 15000);
+    // Clear any AI trains blocking ahead OR overlapping the rear coaches of the player consist
+    for (const a of s.aiTrains) {
+      if (a.distanceMeters >= s.distanceMeters - this.playerLengthMeters - 600 && a.distanceMeters <= s.distanceMeters + 800) {
+        if (a.direction === 1 && a.distanceMeters >= s.distanceMeters - 50) {
+          a.distanceMeters = Math.min(this.totalRouteMeters - 500, a.distanceMeters + 15000);
+        } else if (a.direction === 1) {
+          a.distanceMeters = Math.max(0, s.distanceMeters - this.playerLengthMeters - 3000);
+        } else {
+          a.distanceMeters = Math.max(0, a.distanceMeters - 4000);
+        }
+        a.speedMps = a.baseSpeedMps;
+      }
+    }
     const nextStop = this.timetable.stops[s.nextStopIndex];
     if (nextStop && s.distanceMeters > nextStop.distanceFromOriginKm * 1000 + 50) {
       const pullBack = 140;
@@ -310,11 +436,17 @@ export class TrainSimulatorEngine {
     s.speedKmh = 0;
     s.collisionImpactSpeedKmh = 0;
     s.collisionSeverity = 'NONE';
+    s.collisionImpactZone = 'NONE';
+    s.collisionCoachJoltYaw.fill(0);
     s.collisionShake = 0;
+    s.sharedTrackObstacleDistM = null;
+    s.sharedTrackClosingMps = 0;
     s.coachCouplerOffsets.fill(0);
     this.coachCouplerVels.fill(0);
     s.serviceBrake = 0.6;
     s.throttle = 0;
+    this.obstructedBlockIds.clear();
+    this.signalController.resetAll();
     s.statusMessage = 'Track cleared by control room. Proceed with caution.';
   }
 
@@ -413,6 +545,26 @@ export class TrainSimulatorEngine {
       : 'Doors closed. Clear to proceed.';
   }
 
+  private enforceAccidentStopSignal(reason: string): void {
+    const s = this.state;
+    s.nextSignalAspect = 'STOP';
+    s.signalTargetSpeedKmh = 0;
+    s.signalInstruction = `STOP: ${reason}`;
+    const sig = s.signalInspection.activeSignal;
+    s.signalInspection = {
+      ...s.signalInspection,
+      activeSignal: {
+        ...sig,
+        aspect: 'STOP',
+        routeStatus: 'BLOCKED',
+        routeLocked: false,
+        currentBlockOccupancy: 'OCCUPIED (COLLISION / TRACK FOULED)',
+        reason,
+        lamps: { red: true, yellow: false, yellowTop: false, green: false, flashing: false, routeFeather: false },
+      },
+    };
+  }
+
   public step(dt = FIXED_DT): void {
     // Coach coupler slack / compression spring-damper wave + camera shake decay
     this.state.collisionShake = Math.max(0, this.state.collisionShake - dt * 1.4);
@@ -431,6 +583,7 @@ export class TrainSimulatorEngine {
 
     if (this.state.journeyFinished || this.state.accident) {
       if (this.state.accident) {
+        this.enforceAccidentStopSignal(this.state.accidentInfo ?? 'Collision / Track Fouled');
         // Coast residual collision momentum swiftly to 0 under E-brake rather than snapping cold
         this.state.throttle = 0;
         this.state.serviceBrake = 1;
@@ -472,27 +625,93 @@ export class TrainSimulatorEngine {
       s.trackChangeDistanceMeters = null;
     }
 
-    // Update AI trains & evaluate block signals (Section 9)
+    // Update AI trains according to real-time block signals & non-overlapping safe separation
     for (const ai of s.aiTrains) {
-      ai.distanceMeters += ai.direction * ai.speedMps * dt;
-      if (ai.distanceMeters < 0) ai.distanceMeters = this.totalRouteMeters - 1000;
+      const targetSpd =
+        ai.aspect === 'STOP'
+          ? 0
+          : ai.aspect === 'CAUTION' || ai.aspect === 'FLASHING_YELLOW'
+            ? Math.min(ai.baseSpeedMps, 14)
+            : ai.aspect === 'PRELIM_CAUTION'
+              ? Math.min(ai.baseSpeedMps, 22)
+              : ai.baseSpeedMps;
+      const accelRate = targetSpd < ai.speedMps ? 1.15 : 0.55;
+      if (ai.speedMps < targetSpd) ai.speedMps = Math.min(targetSpd, ai.speedMps + accelRate * dt);
+      else if (ai.speedMps > targetSpd) ai.speedMps = Math.max(targetSpd, ai.speedMps - accelRate * dt);
+
+      let nextDist = ai.distanceMeters + ai.direction * ai.speedMps * dt;
+      // Prevent any AI train from ever overlapping/clipping through another AI train on the same track
+      for (const other of s.aiTrains) {
+        if (other === ai || other.trackId !== ai.trackId) continue;
+        const otherTail = other.direction === 1 ? other.distanceMeters - other.lengthMeters : other.distanceMeters + other.lengthMeters;
+        const gapBefore = ai.direction === 1 ? otherTail - ai.distanceMeters : ai.distanceMeters - otherTail;
+        const gapAfter = ai.direction === 1 ? otherTail - nextDist : nextDist - otherTail;
+        if (gapBefore >= -20 && gapAfter < 150) {
+          ai.speedMps = 0;
+          ai.aspect = 'STOP';
+          nextDist = ai.direction === 1 ? Math.min(ai.distanceMeters, otherTail - 150) : Math.max(ai.distanceMeters, otherTail + 150);
+        }
+      }
+      ai.distanceMeters = nextDist;
+      if (ai.distanceMeters < 0) {
+        ai.distanceMeters = this.totalRouteMeters - 1000;
+      }
       if (ai.distanceMeters > this.totalRouteMeters) {
-        const safeWrap = Math.min(4000, this.totalRouteMeters * 0.2);
-        ai.distanceMeters = Math.abs(safeWrap - s.distanceMeters) < 4000 ? Math.min(this.totalRouteMeters - 500, s.distanceMeters + 8000) : safeWrap;
+        const safeWrap = Math.min(18000, this.totalRouteMeters * 0.25);
+        ai.distanceMeters =
+          Math.abs(safeWrap - s.distanceMeters) < 12000
+            ? Math.min(this.totalRouteMeters - 500, s.distanceMeters + 22000)
+            : safeWrap;
       }
     }
 
     const scale = this.routeScaleAt(s.distanceMeters);
     s.routeScale = scale;
-    const sameDirAhead = s.aiTrains
-      .filter((a) => a.direction === 1 && a.distanceMeters > s.distanceMeters)
-      .sort((a, b) => a.distanceMeters - b.distanceMeters)[0];
+    const travelDir: 1 | -1 = s.reverser === -1 ? -1 : 1;
+    const playerTailM = Math.max(0, s.distanceMeters - this.playerLengthMeters);
 
-    const gapReal = sameDirAhead ? (sameDirAhead.distanceMeters - s.distanceMeters) / scale : 99999;
+    const trackedTrains: TrackedTrainSnapshot[] = [
+      {
+        id: 'PLAYER',
+        name: `${this.timetable.trainNumber} ${this.timetable.officialName}`,
+        trackId: s.playerTrackId,
+        direction: travelDir,
+        headMeters: s.distanceMeters,
+        tailMeters: playerTailM,
+        speedMps: s.velocityMps,
+        lengthMeters: this.playerLengthMeters,
+        targetPlatform: s.playerTargetPlatform,
+        timestampSec: s.simTimeSec,
+      },
+      ...s.aiTrains.map((ai) => ({
+        id: ai.id,
+        name: ai.name,
+        trackId: ai.trackId,
+        direction: ai.direction,
+        headMeters: ai.distanceMeters,
+        tailMeters: ai.direction === 1 ? ai.distanceMeters - ai.lengthMeters : ai.distanceMeters + ai.lengthMeters,
+        speedMps: ai.speedMps,
+        lengthMeters: ai.lengthMeters,
+        timestampSec: s.simTimeSec,
+      })),
+      ...this.externalTraffic,
+    ];
+
+    const sameDirAhead = s.aiTrains
+      .filter((a) => a.trackId === s.playerTrackId && a.direction === travelDir && (travelDir === 1 ? a.distanceMeters > s.distanceMeters : a.distanceMeters < s.distanceMeters))
+      .sort((a, b) => (travelDir === 1 ? a.distanceMeters - b.distanceMeters : b.distanceMeters - a.distanceMeters))[0];
+
+    const gapReal = sameDirAhead ? Math.abs(sameDirAhead.distanceMeters - s.distanceMeters) / scale : 99999;
     const sigEval = this.signalController.evaluate({
+      simTimeSec: s.simTimeSec,
       distanceMeters: s.distanceMeters,
       visualDistanceMeters: s.visualDistanceMeters,
       velocityMps: s.velocityMps,
+      travelDirection: travelDir,
+      playerTrackId: s.playerTrackId,
+      playerLengthMeters: this.playerLengthMeters,
+      playerTargetPlatform: s.playerTargetPlatform,
+      nextStopStationCode: upcomingStop?.stationCode ?? null,
       gradientPerMille: s.currentGradientPerMille,
       postedSpeedLimitKmh: s.postedSpeedLimitKmh,
       temporarySpeedLimitKmh: s.temporarySpeedLimitKmh,
@@ -508,51 +727,121 @@ export class TrainSimulatorEngine {
       maxServiceBrakeN: this.maxServiceBrakeN,
       maxEmergencyBrakeN: this.maxEmergencyBrakeN,
       rollingCoeff: this.rollingCoeff,
-      aiTrains: s.aiTrains,
+      trains: trackedTrains,
       sharedTrackObstacleDistM: s.sharedTrackObstacleDistM,
+      obstructedBlockIds: [...this.obstructedBlockIds],
+      doorsOpen: s.doorsOpen,
     });
     s.trainAheadGapMeters = sigEval.occupiedAheadMeters;
     s.nextSignalAspect = sigEval.aspect;
     s.nextSignalDistanceMeters = sigEval.signalDistanceMeters;
     s.signalInstruction = sigEval.instruction;
     s.signalTargetSpeedKmh = sigEval.targetSpeedKmh;
+    s.signalInspection = sigEval.inspection;
     s.warning = sigEval.warning;
 
     for (const a of s.aiTrains) {
-      if (a.direction !== 1) { a.aspect = 'PROCEED'; continue; }
-      a.aspect = a === sameDirAhead ? s.nextSignalAspect : 'PROCEED';
+      const aiSig = sigEval.aiSignals[a.id];
+      if (aiSig) {
+        a.aspect = aiSig.aspect;
+        a.signalReason = aiSig.reason;
+      }
     }
 
-    // Collision detection with AI train ahead OR oncoming shared-track obstacle
-    const minObstacleGap = Math.min(gapReal, s.sharedTrackObstacleDistM ?? 99999);
-    if (!s.accident && minObstacleGap < 25) {
-      const hitAi = gapReal <= (s.sharedTrackObstacleDistM ?? 99999);
-      const closing = hitAi && sameDirAhead ? s.velocityMps - sameDirAhead.speedMps / scale : s.velocityMps;
-      if (closing > 1) {
-        const closingKmh = Math.round(closing * 3.6);
-        s.accident = true;
-        s.emergencyBrake = true;
-        s.autoStop = false;
-        s.autoStopTarget = 'NONE';
-        s.driveMode = 'NORMAL';
-        s.throttle = 0;
-        s.serviceBrake = 1;
-        s.collisionImpactSpeedKmh = closingKmh;
-        s.collisionSeverity = closingKmh > 60 ? 'SEVERE' : closingKmh > 25 ? 'MODERATE' : 'MINOR';
-        s.collisionShake = Math.min(1.0, Math.max(0.3, closingKmh / 65));
-        // Coupler compression shock wave down consist
-        for (let c = 0; c < this.coachCouplerVels.length; c++) {
-          this.coachCouplerVels[c] = -Math.min(2.2, closing * 0.14) * Math.pow(0.84, c);
-        }
-        s.velocityMps = Math.min(s.velocityMps * 0.25, 6);
-        s.speedKmh = s.velocityMps * 3.6;
-        s.score = Math.max(0, s.score - 300);
-        s.signalViolations++;
-        s.accidentInfo = hitAi && sameDirAhead
-          ? `${s.collisionSeverity} collision with ${sameDirAhead.name} at ${closingKmh} km/h closing speed.`
-          : `${s.collisionSeverity} shared-track collision on occupied junction/line at ${closingKmh} km/h!`;
-        s.statusMessage = `ACCIDENT! ${s.accidentInfo}`;
+    // Full-consist collision detection: front nose, rear coaches (AI rear-ending or reversing), and 3D shared-track overlaps!
+    const playerSpanMin = Math.min(playerTailM, s.distanceMeters);
+    const playerSpanMax = Math.max(playerTailM, s.distanceMeters);
+    const signedPlayerV = s.velocityMps * (s.reverser === -1 ? -1 : 1);
+
+    let detectedCrash: {
+      zone: 'FRONT' | 'REAR';
+      closingMps: number;
+      hitAi?: AiTrainEntity;
+      reason: string;
+    } | null = null;
+
+    for (const ai of s.aiTrains) {
+      const sameLine = ai.trackId === s.playerTrackId || ai.trackId === 'SINGLE' || s.playerTrackId === 'SINGLE';
+      if (!sameLine) continue;
+      const aiHead = ai.distanceMeters;
+      const aiTail = ai.direction === 1 ? ai.distanceMeters - ai.lengthMeters : ai.distanceMeters + ai.lengthMeters;
+      const aiMin = Math.min(aiHead, aiTail);
+      const aiMax = Math.max(aiHead, aiTail);
+      const overlap = Math.max(playerSpanMin, aiMin) <= Math.min(playerSpanMax, aiMax) + 18;
+      if (!overlap) continue;
+
+      const signedAiV = ai.direction * ai.speedMps / scale;
+      // Front hit vs rear coach hit determined by which half of player consist is closer to AI front
+      const midConsist = (playerSpanMin + playerSpanMax) * 0.5;
+      const isRear = aiHead < midConsist;
+      const relClosing = isRear ? Math.max(0, signedAiV - signedPlayerV) : Math.max(0, signedPlayerV - signedAiV);
+      const absImpact = Math.max(relClosing, isRear ? Math.abs(signedAiV) : 0);
+      if (absImpact > 1.2 && (relClosing > 1.0 || Math.max(s.velocityMps, ai.speedMps) > 1.2)) {
+        detectedCrash = {
+          zone: isRear ? 'REAR' : 'FRONT',
+          closingMps: relClosing > 1 ? relClosing : Math.max(s.velocityMps, ai.speedMps / scale),
+          hitAi: ai,
+          reason: isRear
+            ? `Rear-end collision on tail coaches with ${ai.name}`
+            : `Front collision with ${ai.name}`,
+        };
+        break;
       }
+    }
+
+    if (!detectedCrash && s.sharedTrackObstacleDistM !== null && s.sharedTrackObstacleDistM < 18) {
+      const sharedClosing = Math.max(s.velocityMps, s.sharedTrackClosingMps);
+      if (sharedClosing > 1.0) {
+        detectedCrash = {
+          zone: s.sharedTrackImpactZone,
+          closingMps: sharedClosing,
+          reason:
+            s.sharedTrackImpactZone === 'REAR'
+              ? 'Rear-end collision on rear coaches across occupied junction/crossover'
+              : 'Shared-track collision on occupied junction/line',
+        };
+      }
+    }
+
+    if (!s.accident && detectedCrash) {
+      const closing = detectedCrash.closingMps;
+      const closingKmh = Math.round(closing * 3.6);
+      const isRear = detectedCrash.zone === 'REAR';
+      if (detectedCrash.hitAi) {
+        detectedCrash.hitAi.speedMps = 0;
+        detectedCrash.hitAi.aspect = 'STOP';
+      }
+      s.accident = true;
+      s.emergencyBrake = true;
+      s.autoStop = false;
+      s.autoStopTarget = 'NONE';
+      s.driveMode = 'NORMAL';
+      s.throttle = 0;
+      s.serviceBrake = 1;
+      s.collisionImpactSpeedKmh = closingKmh;
+      s.collisionSeverity = closingKmh > 60 ? 'SEVERE' : closingKmh > 25 ? 'MODERATE' : 'MINOR';
+      s.collisionImpactZone = detectedCrash.zone;
+      s.collisionShake = Math.min(1.0, Math.max(0.38, closingKmh / 55));
+
+      // Propagate realistic coupler compression wave + localized derailment jolt from FRONT or REAR!
+      const nCoaches = this.coachCouplerVels.length;
+      for (let c = 0; c < nCoaches; c++) {
+        const idxDist = isRear ? nCoaches - 1 - c : c;
+        const mag = Math.min(2.6, closing * 0.16) * Math.pow(0.84, idxDist);
+        this.coachCouplerVels[c] = isRear ? mag : -mag;
+        // Buckling yaw jolt on impacted coaches (tail 3 coaches for rear crash, front 2 for head crash)
+        const hitCoach = isRear ? c >= nCoaches - 3 : c <= 2;
+        s.collisionCoachJoltYaw[c] = hitCoach ? (c % 2 === 0 ? 1 : -1) * Math.min(0.14, closing * 0.0045) : 0;
+      }
+
+      // Rear-end impact jolts train forward briefly before E-brake stops it; front hit arrests forward speed sharply
+      s.velocityMps = isRear ? Math.min(8, Math.max(s.velocityMps + closing * 0.22, 3.5)) : Math.min(s.velocityMps * 0.25, 6);
+      s.speedKmh = s.velocityMps * 3.6;
+      s.score = Math.max(0, s.score - 300);
+      s.signalViolations++;
+      s.accidentInfo = `${s.collisionSeverity} ${detectedCrash.reason} at ${closingKmh} km/h!`;
+      s.statusMessage = `ACCIDENT! ${s.accidentInfo}`;
+      this.enforceAccidentStopSignal(s.accidentInfo);
     }
 
     // auto stop: either smart station stop-marker targeting OR immediate comfortable halt
@@ -578,9 +867,17 @@ export class TrainSimulatorEngine {
             const reqBrake = (Math.max(0.45, aNeed) * this.totalMassKg) / this.maxServiceBrakeN;
             s.serviceBrake = Math.max(0.12, Math.min(1.0, reqBrake));
           } else {
+            const sigCapMps =
+              s.nextSignalAspect === 'FLASHING_YELLOW'
+                ? 8.5
+                : s.nextSignalAspect === 'CAUTION'
+                  ? 15.0
+                  : s.nextSignalAspect === 'PRELIM_CAUTION'
+                    ? 22.0
+                    : 19.5;
             const targetApproach = Math.min(
               s.postedSpeedLimitKmh / 3.6,
-              s.nextSignalAspect === 'CAUTION' ? 15.0 : 19.5,
+              sigCapMps,
               Math.max(5.5, Math.sqrt(2 * 0.50 * Math.max(1, distToStop))),
             );
             if (v < targetApproach - 0.8) {
@@ -615,10 +912,18 @@ export class TrainSimulatorEngine {
             ? 0
             : Math.sqrt(2 * 0.48 * stopHoldDist) * 3.6
           : TOP_SPEED_KMH;
+      const sigLimitKmh =
+        s.nextSignalAspect === 'FLASHING_YELLOW'
+          ? 30
+          : s.nextSignalAspect === 'CAUTION'
+            ? 55
+            : s.nextSignalAspect === 'PRELIM_CAUTION'
+              ? 85
+              : TOP_SPEED_KMH;
       const capKmh = Math.min(
         s.cruiseTargetKmh,
         s.postedSpeedLimitKmh,
-        s.nextSignalAspect === 'CAUTION' ? 55 : TOP_SPEED_KMH,
+        sigLimitKmh,
         redCapKmh,
       );
       const err = capKmh - s.speedKmh;
@@ -649,7 +954,7 @@ export class TrainSimulatorEngine {
           s.throttle = 0;
           s.serviceBrake = Math.max(s.serviceBrake, Math.max(0.18, Math.min(1, (aNeed * 1.25 * this.totalMassKg) / this.maxServiceBrakeN)));
         }
-        if (s.nextSignalAspect === 'CAUTION' && s.speedKmh > 52) {
+        if ((s.nextSignalAspect === 'CAUTION' || s.nextSignalAspect === 'FLASHING_YELLOW') && s.speedKmh > (s.nextSignalAspect === 'FLASHING_YELLOW' ? 32 : 52)) {
           s.throttle = 0;
           s.serviceBrake = Math.max(s.serviceBrake, 0.35);
         }
@@ -790,6 +1095,7 @@ export class TrainSimulatorEngine {
           s.score = Math.max(0, s.score - 250);
           s.accidentInfo = `Buffer stop overrun at terminal ${nextStop.stationCode}!`;
           s.statusMessage = `ACCIDENT! ${s.accidentInfo}`;
+          this.enforceAccidentStopSignal(s.accidentInfo);
         } else {
           s.stopPhase = 'OVERSHOT';
           s.statusMessage = `Overshot ${nextStop.stationCode}! Reverse (R) or continue to next stop.`;

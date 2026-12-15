@@ -12,16 +12,25 @@ export interface BrakingConfig {
   cautionRecommendedSpeedKmh: number;
 }
 
+export type SignallingRegime = 'IR_4_ASPECT_MACLS' | 'IR_3_ASPECT_MACLS' | 'TWO_ASPECT_ABSOLUTE';
+
 export interface SignalRulesConfig {
-  /** Simplified Indian Railways 3-Aspect Multiple-Aspect Colour Light Signalling (MACLS):
-   * - PROCEED (Green): Track block & turnout route ahead are clear.
-   * - CAUTION (Yellow): Next block/turnout restricted, TSR active, or train 1–2 blocks ahead; reduce to <= 55 km/h.
-   * - STOP (Red): Occupied track ahead or route locked/blocked; train must halt cleanly before signal.
+  /** Configurable signalling regime:
+   * - IR_4_ASPECT_MACLS: Red, Yellow, Double Yellow (preliminary caution), Flashing Yellow (turnout), Green.
+   * - IR_3_ASPECT_MACLS: Red, Yellow, Green.
+   * - TWO_ASPECT_ABSOLUTE: Red, Green (home/starter absolute block).
    */
+  regime: SignallingRegime;
+  supportDoubleYellow: boolean;
+  supportFlashingYellow: boolean;
+  blockSpacingM: number;
+  overlapClearanceM: number;
   redOccupancyThresholdM: number;
   yellowOccupancyThresholdM: number;
   turnoutCautionWindowM: number;
-  blockSpacingM: number;
+  cautionSpeedKmh: number;
+  prelimCautionSpeedKmh: number;
+  flashingYellowTurnoutSpeedKmh: number;
 }
 
 export interface CoachPhysicsConfig {
@@ -48,10 +57,17 @@ export const DEFAULT_SIM_CONFIG: RailwaySimulationConfig = {
     cautionRecommendedSpeedKmh: 55,
   },
   signals: {
+    regime: 'IR_4_ASPECT_MACLS',
+    supportDoubleYellow: true,
+    supportFlashingYellow: true,
+    blockSpacingM: 1200,
+    overlapClearanceM: 120,
     redOccupancyThresholdM: 900,
     yellowOccupancyThresholdM: 1850,
     turnoutCautionWindowM: 900,
-    blockSpacingM: 2000,
+    cautionSpeedKmh: 55,
+    prelimCautionSpeedKmh: 85,
+    flashingYellowTurnoutSpeedKmh: 30,
   },
   coaches: {
     bogieHalfWheelbaseM: 7.6,

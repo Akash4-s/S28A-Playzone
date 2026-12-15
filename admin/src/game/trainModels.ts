@@ -466,6 +466,19 @@ export function buildRealWap7Mesh(roadNumber = '30264', shed = 'GZB'): THREE.Gro
   return g;
 }
 
+function buildCoachRoofCrownMesh(roofMat: THREE.Material): THREE.Mesh {
+  const geo = new THREE.CylinderGeometry(1.51, 1.51, 22.74, 16, 1, false, -Math.PI / 2, Math.PI);
+  // Orient cylinder length along Z and dome bulge upward (+Y) before scaling roof arch height
+  geo.rotateX(-Math.PI / 2);
+  geo.scale(1, 0.18, 1);
+  geo.computeVertexNormals();
+  const crown = new THREE.Mesh(geo, roofMat);
+  crown.position.y = 3.85;
+  crown.castShadow = true;
+  crown.receiveShadow = true;
+  return crown;
+}
+
 /**
  * Real Indian Railways LHB / ICF Passenger Coach (23.2m) with corrugated roof,
  * roof AC units, flush tinted windows, recessed end doors, FIAT bogies, and tight vestibule.
@@ -545,15 +558,10 @@ export function buildRealCoachMesh(livery: CoachLivery = 'LHB_RED'): THREE.Group
   g.add(body);
 
   // Rounded roof crown & twin RMPU AC pods
-  const crown = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 22.7, 12, 1, false, -Math.PI / 2, Math.PI), roofMat);
-  crown.rotation.z = Math.PI / 2;
-  crown.rotation.y = Math.PI / 2;
-  crown.scale.set(1, 0.24, 1);
-  crown.position.y = 3.85;
-  g.add(crown);
+  g.add(buildCoachRoofCrownMesh(roofMat));
   for (const az of [-6.4, 6.4]) {
-    const rmpu = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.24, 2.4), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5 }));
-    rmpu.position.set(0, 4.02, az);
+    const rmpu = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.22, 2.4), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5 }));
+    rmpu.position.set(0, 4.16, az);
     g.add(rmpu);
   }
 
@@ -624,10 +632,12 @@ export function buildLhbGeneratorCarMesh(): THREE.Group {
   body.castShadow = true; body.receiveShadow = true;
   g.add(body);
 
-  const crown = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 22.7, 12, 1, false, -Math.PI / 2, Math.PI), roofMat);
-  crown.rotation.z = Math.PI / 2; crown.rotation.y = Math.PI / 2;
-  crown.scale.set(1, 0.24, 1); crown.position.y = 3.85;
-  g.add(crown);
+  g.add(buildCoachRoofCrownMesh(roofMat));
+  for (const rz of [-5.4, 5.4]) {
+    const rad = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.14, 2.1), dark);
+    rad.position.set(0, 4.14, rz);
+    g.add(rad);
+  }
 
   for (const bz of [-7.6, 7.6]) {
     const bogie = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.48, 3.4), dark);

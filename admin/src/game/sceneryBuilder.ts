@@ -9,6 +9,7 @@ import {
   buildCurvedRiverGeometries,
   buildOrganicPondGeometries,
 } from './world/waterGeometry';
+import { createRealisticTreeLibrary } from './world/realisticTrees';
 
 /**
  * Lineside scenery for the Punjab plain: crop fields, villages, trees, cattle and goats, ponds,
@@ -238,17 +239,6 @@ export function buildScenery(stationPositionsM: number[], quality: 'LOW' | 'MEDI
   const clayMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
   const tankMat = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.6 });
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3b22, roughness: 1 });
-  const leafTex = keep(canvasTex(128, 128, (g) => {
-    g.fillStyle = '#d4e2c8';
-    g.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 650; i++) {
-      g.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.28)' : i % 3 === 1 ? 'rgba(25,55,20,0.28)' : 'rgba(90,130,50,0.22)';
-      g.beginPath();
-      g.arc((i * 53) % 128, (i * 97) % 128, 2 + (i % 4), 0, Math.PI * 2);
-      g.fill();
-    }
-  }, [2, 2]));
-  const leafMat = new THREE.MeshStandardMaterial({ map: leafTex, color: 0xffffff, roughness: 0.92 });
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x8b8f94, roughness: 0.7 });
   const steelMat = new THREE.MeshStandardMaterial({ color: 0x5a6672, roughness: 0.5, metalness: 0.5 });
   const brickMat = new THREE.MeshStandardMaterial({ color: 0xa8482a, roughness: 0.95 });
@@ -267,8 +257,9 @@ export function buildScenery(stationPositionsM: number[], quality: 'LOW' | 'MEDI
   keep(roadMat); keep(gravelMat);
   const animalMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, color: 0xffffff });
   const mudMat = new THREE.MeshStandardMaterial({ color: 0x8a7556, roughness: 1 });
-  keep(waterMat); keep(fieldMat); keep(wallMat); keep(flatMat); keep(clayMat); keep(tankMat); keep(trunkMat); keep(leafMat);
   keep(poleMat); keep(steelMat); keep(brickMat); keep(mudMat); keep(animalMat);
+  const treeLib = keep(createRealisticTreeLibrary());
+  const treeSpec = (name: string, geo: THREE.BufferGeometry, mat: THREE.Material): Spec => (specs[name] = { geo, mat, items: [] });
 
   const planeGeo = () => { const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); return g; };
   const wallGeo = (floors: number) => {
@@ -330,52 +321,18 @@ export function buildScenery(stationPositionsM: number[], quality: 'LOW' | 'MEDI
   const sSlab = spec('slab', (() => { const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0); return g; })(), flatMat);
   const sRoof = spec('roof', (() => { const g = new THREE.ConeGeometry(0.72, 1, 4); g.rotateY(Math.PI / 4); g.translate(0, 0.5, 0); return g; })(), clayMat);
   const sTank = spec('tank', new THREE.CylinderGeometry(0.5, 0.5, 1, 14), tankMat);
-  const sTrunk = spec('trunk', (() => { const g = new THREE.CylinderGeometry(0.16, 0.28, 1, 8); g.translate(0, 0.5, 0); return g; })(), trunkMat);
-  // Natural faceted multi-lobe Neem / Peepal crown (replaces uniform spheres)
-  const sLeaf = spec('leaf', (() => {
-    const parts: THREE.BufferGeometry[] = [];
-    const offs: Array<[number, number, number, number]> = [
-      [0, 0.15, 0, 1.38], [1.05, -0.24, 0.35, 0.98], [-0.95, -0.22, -0.35, 1.05],
-      [0.35, -0.18, -0.95, 0.95], [-0.32, -0.22, 0.95, 0.95], [0.15, 0.98, 0.1, 0.92],
-      [-0.65, 0.62, 0.52, 0.78], [0.68, 0.55, -0.45, 0.76],
-    ];
-    for (const [x, y, z, s] of offs) {
-      const g = new THREE.IcosahedronGeometry(s, 1);
-      g.scale(1.1, 0.78, 1.05);
-      g.translate(x, y, z);
-      parts.push(g);
-    }
-    return safeMerge(parts);
-  })(), leafMat);
-  // Ashoka / Eucalyptus tall slender roadside avenue tree
-  const sAshoka = spec('ashoka', (() => {
-    const parts: THREE.BufferGeometry[] = [];
-    const tiers: Array<[number, number, number]> = [
-      [1.1, 1.8, 0.9], [0.95, 3.0, 1.1], [0.78, 4.2, 1.15], [0.58, 5.4, 1.05], [0.35, 6.5, 0.95],
-    ];
-    for (const [r0, y, h] of tiers) {
-      const g = new THREE.ConeGeometry(r0, h * 1.4, 7);
-      g.translate(0, y, 0);
-      parts.push(g);
-    }
-    return safeMerge(parts);
-  })(), leafMat);
-  // Banyan broad canopy + hanging aerial prop roots
-  const sBanyan = spec('banyan', (() => {
-    const parts: THREE.BufferGeometry[] = [];
-    for (const [ox, oz] of [[-1.6, 0.8], [1.7, -0.6], [0.4, 1.7], [-1.1, -1.4]]) {
-      const prop = new THREE.CylinderGeometry(0.08, 0.14, 3.4, 6);
-      prop.translate(ox, 1.7, oz);
-      parts.push(prop);
-    }
-    for (const [cx, cy, cz, cr] of [[0, 4.1, 0, 2.5], [2.1, 3.7, -0.5, 1.75], [-2.0, 3.8, 0.6, 1.85], [0.3, 3.9, 1.8, 1.7]]) {
-      const crown = new THREE.IcosahedronGeometry(cr, 1);
-      crown.scale(1.25, 0.62, 1.2);
-      crown.translate(cx, cy, cz);
-      parts.push(crown);
-    }
-    return safeMerge(parts);
-  })(), leafMat);
+  keep(waterMat); keep(fieldMat); keep(wallMat); keep(flatMat); keep(clayMat); keep(tankMat); keep(trunkMat);
+  const sNeemWood = treeSpec('neemWood', treeLib.species.neem.woodGeo, treeLib.barkMat);
+  const sNeemLeaf = treeSpec('neemLeaf', treeLib.species.neem.leafGeo, treeLib.species.neem.leafMat);
+  const sAshokaWood = treeSpec('ashokaWood', treeLib.species.ashoka.woodGeo, treeLib.barkMat);
+  const sAshokaLeaf = treeSpec('ashokaLeaf', treeLib.species.ashoka.leafGeo, treeLib.species.ashoka.leafMat);
+  const sBanyanWood = treeSpec('banyanWood', treeLib.species.banyan.woodGeo, treeLib.barkMat);
+  const sBanyanLeaf = treeSpec('banyanLeaf', treeLib.species.banyan.leafGeo, treeLib.species.banyan.leafMat);
+  const sPalmWood = treeSpec('palmWood', treeLib.species.palm.woodGeo, treeLib.barkMat);
+  const sPalmLeaf = treeSpec('palmLeaf', treeLib.species.palm.leafGeo, treeLib.species.palm.leafMat);
+  const sBambooWood = treeSpec('bambooWood', treeLib.species.bamboo.woodGeo, treeLib.barkMat);
+  const sBambooLeaf = treeSpec('bambooLeaf', treeLib.species.bamboo.leafGeo, treeLib.species.bamboo.leafMat);
+  const sBush = treeSpec('bush', treeLib.bushGeo, treeLib.broadLeafMat);
   // Roadside highway streetlight pole + glowing luminaire
   const sRoadLamp = spec('roadLamp', (() => {
     const post = new THREE.CylinderGeometry(0.07, 0.11, 6.2, 6);
@@ -405,31 +362,6 @@ export function buildScenery(stationPositionsM: number[], quality: 'LOW' | 'MEDI
   const sChim = spec('chimney', (() => { const g = new THREE.CylinderGeometry(1.1, 2.0, 1, 14, 1, true); g.translate(0, 0.5, 0); return g; })(), brickMat);
   (brickMat as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
   const sKilnBase = spec('kiln', (() => { const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, 0.5, 0); return g; })(), brickMat);
-  const sPalm = spec('palm', (() => {
-    const parts: THREE.BufferGeometry[] = [];
-    const trunk = new THREE.CylinderGeometry(0.14, 0.24, 6.2, 7);
-    trunk.translate(0, 3.1, 0);
-    parts.push(trunk);
-    for (let i = 0; i < 6; i++) {
-      const frond = new THREE.ConeGeometry(0.45, 2.6, 4);
-      frond.rotateX(Math.PI * 0.42);
-      frond.rotateY((i * Math.PI) / 3);
-      frond.translate(Math.sin((i * Math.PI) / 3) * 0.9, 6.1, Math.cos((i * Math.PI) / 3) * 0.9);
-      parts.push(frond);
-    }
-    return safeMerge(parts);
-  })(), leafMat);
-  const sBamboo = spec('bamboo', (() => {
-    const parts: THREE.BufferGeometry[] = [];
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2 + 0.3;
-      const st = new THREE.CylinderGeometry(0.08, 0.11, 5.8 + (i % 2) * 1.4, 5);
-      st.rotateZ((i % 2 === 0 ? 1 : -1) * 0.08);
-      st.translate(Math.cos(a) * 0.45, 2.9, Math.sin(a) * 0.45);
-      parts.push(st);
-    }
-    return safeMerge(parts);
-  })(), new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.85 }));
   const sSilo = spec('silo', (() => {
     const g = new THREE.CylinderGeometry(0.5, 0.5, 1, 14);
     g.translate(0, 0.5, 0);
@@ -774,26 +706,30 @@ export function buildScenery(stationPositionsM: number[], quality: 'LOW' | 'MEDI
     }
   }
 
-  // trees: organic scattered groves & hedgerows (natural muted Indian olive/neem/sage foliage — no straight military tree walls!)
-  const leafPalette = [0x3b542b, 0x465e32, 0x536638, 0x334824, 0x5f6b3a, 0x6c6e3b];
+  // Trees: multi-material branched Indian trees (Neem/Peepal, Banyan, Ashoka avenue, Palm, Bamboo, scrub)
+  const leafPalette = [0xf4ffe6, 0xe8f5d8, 0xdcecc8, 0xfaf0d2, 0xd4e8c4, 0xeef6dc];
+  const barkPalette = [0xffffff, 0xf0e6dc, 0xe4d5c6, 0xf6eee4];
+  const emitPairedTree = (woodSpec: Spec, leafSpec: Spec, x: number, z: number, sx: number, sy: number, sz: number, ry: number, lTint: number, bTint: number, prot?: boolean) => {
+    add(woodSpec, x, 0, z, sx, sy, sz, ry, bTint, prot);
+    add(leafSpec, x, 0, z, sx, sy, sz, ry, lTint, prot);
+  };
   const tree = (x: number, z: number, tall: boolean) => {
-    const s = 0.8 + r() * 0.95;
-    if (tall && r() < 0.42) {
-      // Ashoka / Eucalyptus highway avenue tree
-      add(sTrunk, x, 0, z, 0.75 * s, 2.2 * s, 0.75 * s, 0, 0x5a3b22);
-      add(sAshoka, x, 0, z, s, s, s, r() * 6, pick(leafPalette));
+    const s = 0.84 + r() * 0.62;
+    const ry = r() * Math.PI * 2;
+    const lCol = pick(leafPalette);
+    const bCol = pick(barkPalette);
+    if (tall && r() < 0.44) {
+      emitPairedTree(sAshokaWood, sAshokaLeaf, x, z, s, s * (0.95 + r() * 0.25), s, ry, lCol, 0xe8e0d6);
       return;
     }
-    if (!tall && r() < 0.16) {
-      // Wide spreading Banyan tree with prop roots
-      add(sTrunk, x, 0, z, 1.3 * s, 3.0 * s, 1.3 * s, 0, 0x523620);
-      add(sBanyan, x, 0, z, s, s, s, r() * 6, pick(leafPalette));
+    if (!tall && r() < 0.18) {
+      const bs = s * 0.98;
+      emitPairedTree(sBanyanWood, sBanyanLeaf, x, z, bs, bs * 0.94, bs, ry, lCol, bCol);
       return;
     }
-    const th = tall ? 4.4 * s : 2.5 * s;
-    add(sTrunk, x, 0, z, s, th, s, 0, 0x5a3b22);
-    if (tall) add(sLeaf, x, th + 2.1 * s, z, 1.3 * s, 1.55 * s, 1.3 * s, r() * 6, pick(leafPalette));
-    else add(sLeaf, x, th + 1.4 * s, z, 1.6 * s, 1.25 * s, 1.6 * s, r() * 6, pick(leafPalette));
+    const ws = tall ? s * 1.12 : s;
+    const hs = tall ? s * 1.24 : s * 0.96;
+    emitPairedTree(sNeemWood, sNeemLeaf, x, z, ws, hs, ws, ry, lCol, bCol);
   };
   const treeMult = isForestChunk ? 2.1 : 1.15;
   for (let i = 0; i < Math.round((95 + r() * 150) * density * treeMult); i++) {
@@ -802,9 +738,11 @@ export function buildScenery(stationPositionsM: number[], quality: 'LOW' | 'MEDI
     const z = -r() * PERIOD;
     if (!free(x, z, 4)) continue;
     if ((isForestChunk || isVillageChunk) && r() < 0.18) {
-      add(sPalm, x, 0, z, 1, 0.85 + r() * 0.45, 1, r() * 6.28, 0xffffff);
+      const ps = 0.88 + r() * 0.42;
+      emitPairedTree(sPalmWood, sPalmLeaf, x, z, ps, ps * (0.9 + r() * 0.35), ps, r() * 6.28, pick(leafPalette), 0xeadfd2);
     } else if (isForestChunk && r() < 0.24) {
-      add(sBamboo, x, 0, z, 1, 0.9 + r() * 0.4, 1, r() * 6.28, 0x4d7c0f);
+      const bs = 0.88 + r() * 0.38;
+      emitPairedTree(sBambooWood, sBambooLeaf, x, z, bs, bs, bs, r() * 6.28, pick(leafPalette), 0xc4d69c);
     } else {
       tree(x, z, r() < 0.35);
     }
@@ -845,7 +783,8 @@ export function buildScenery(stationPositionsM: number[], quality: 'LOW' | 'MEDI
     const x = (r() < 0.5 ? 11 + r() * 4 : -4.5 - r() * 3.5);
     const z = -r() * PERIOD;
     if (Math.abs(z - RIVER_Z) < 55) continue;
-    add(sLeaf, x, 0.38, z, 0.48 + r() * 0.35, 0.32 + r() * 0.2, 0.48 + r() * 0.35, r() * 6, pick(leafPalette), true);
+    const bs = 0.72 + r() * 0.55;
+    add(sBush, x, 0, z, bs, bs * (0.75 + r() * 0.35), bs, r() * 6, pick(leafPalette), true);
   }
 
   // distribution poles on the right
@@ -907,7 +846,7 @@ export function buildScenery(stationPositionsM: number[], quality: 'LOW' | 'MEDI
 
   // ---------- instantiate three copies; each shows the chunk generated for its absolute index
   let capacity: Record<string, number> = {};
-  for (let probe = 0; probe < 12; probe++) {
+  for (let probe = 0; probe < 16; probe++) {
     const b = generate(probe);
     for (const k of Object.keys(b.items)) capacity[k] = Math.max(capacity[k] ?? 0, b.items[k].length);
     b.waterGeo?.dispose();
@@ -915,7 +854,7 @@ export function buildScenery(stationPositionsM: number[], quality: 'LOW' | 'MEDI
     b.terrainWestGeo.dispose();
     b.terrainEastGeo.dispose();
   }
-  capacity = Object.fromEntries(Object.entries(capacity).map(([k, v]) => [k, Math.ceil(v * 1.5) + 60]));
+  capacity = Object.fromEntries(Object.entries(capacity).map(([k, v]) => [k, Math.max(120, Math.ceil(v * 1.5) + 70)]));
 
   const cache = new Map<number, ChunkBundle>();
   const chunkData = (c: number, routeKm?: number) => {
@@ -1020,6 +959,7 @@ export function buildScenery(stationPositionsM: number[], quality: 'LOW' | 'MEDI
     group: root,
     update(d: number, dt: number, stationRelZ: number | null = null, darknessFactor = 0, routeDistanceMeters?: number) {
       animClock += dt;
+      treeLib.updateWind(animClock);
       wallMat.emissiveIntensity = darknessFactor * 0.48;
       streetLampGlowMat.emissiveIntensity = 0.2 + darknessFactor * 2.2;
       const idx = Math.floor(d / PERIOD);

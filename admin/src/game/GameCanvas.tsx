@@ -14,6 +14,7 @@ import { buildCorridorWorldSystem } from './world/corridorWorldSystem';
 import { buildRoadTrafficSystem } from './world/roadTrafficSystem';
 import { WeatherSystem, type TimeOfDayMode, type WeatherKind } from './world/weatherSystem';
 import { trackNetworkManager } from './world/trackNetwork';
+import type { PlatformSelection } from './world/signalTypes';
 import {
   HIGH_SPEED_CRITICAL_KMH,
   HIGH_SPEED_WARN_KMH,
@@ -22,6 +23,7 @@ import {
   type CameraMode,
   type DriveMode,
   type ReverserMode,
+  type SignallingRegime,
   type SimulationState,
 } from './simulation';
 import type {
@@ -33,6 +35,16 @@ import type {
   TrainFormationResponse,
 } from '../types';
 
+export interface InitialCabControls {
+  throttle: number;
+  serviceBrake: number;
+  reverser: ReverserMode;
+  doorsOpen: boolean;
+  headlights: boolean;
+  emergencyBrake: boolean;
+  muted: boolean;
+}
+
 interface GameCanvasProps {
   sessionId: string;
   timetable: TimetableResponse;
@@ -41,6 +53,7 @@ interface GameCanvasProps {
   scenario: ScenarioItem;
   stations?: Record<string, StationMeta>;
   quality: 'HIGH' | 'MEDIUM' | 'LOW';
+  initialControls?: InitialCabControls;
   onExitToMenu: () => void;
   onJourneyCompleted: (result: GameResultRecord) => void;
 }
@@ -90,6 +103,7 @@ export function GameCanvas({
   scenario,
   stations,
   quality,
+  initialControls,
   onExitToMenu,
   onJourneyCompleted,
 }: GameCanvasProps) {
@@ -105,6 +119,7 @@ export function GameCanvas({
   const switchRakeRef = useRef<() => void>(() => {});
   const toggleWalkRef = useRef<() => void>(() => {});
   const switchTrackRef = useRef<(pf?: number) => void>(() => {});
+  const clearSharedOncomingRef = useRef<() => void>(() => {});
   const pfOverridesRef = useRef<Record<string, number>>({});
   const [pfOverrideVersion, setPfOverrideVersion] = useState(0);
   const weatherSysRef = useRef<WeatherSystem | null>(null);
@@ -122,7 +137,7 @@ export function GameCanvas({
   const [rake, setRake] = useState<'WAP7' | 'VANDE'>('WAP7');
   const [paused, setPaused] = useState(false);
   const [showRouteMap, setShowRouteMap] = useState(() => (typeof window !== 'undefined' ? window.innerWidth > 920 : true));
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(Boolean(initialControls?.muted));
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastIdRef = useRef(0);
   const lastMsgKeyRef = useRef('');
@@ -149,8 +164,19 @@ export function GameCanvas({
       scenario.startTime,
       scenario.simulatedAiTrafficCount,
     );
+    if (initialControls) {
+      engine.setReverser(initialControls.reverser);
+      if (initialControls.doorsOpen !== engine.state.doorsOpen) engine.toggleDoors();
+      engine.state.headlights = initialControls.headlights;
+      engine.setServiceBrake(initialControls.serviceBrake);
+      if (initialControls.emergencyBrake !== engine.state.emergencyBrake) engine.toggleEmergencyBrake();
+      if (!engine.state.emergencyBrake && initialControls.throttle > 0) {
+        engine.setThrottle(initialControls.throttle);
+      }
+    }
     engineRef.current = engine;
     const audio = new TrainAudioEngine();
+    audio.muted = Boolean(initialControls?.muted);
     audioRef.current = audio;
     setHud({ ...engine.state });
 
@@ -491,6 +517,7 @@ export function GameCanvas({
     let curTrainX = 0;
     let curTrainYaw = 0;
     let curTrackId: YardTrainMarker['track'] = 'UP';
+    let curTargetPf: PlatformSelection = 2;
     switchTrackRef.current = (explicitPf?: number) => {
       const nextStop = timetable.stops[engine.state.nextStopIndex];
       if (!nextStop) return;
@@ -528,38 +555,50 @@ export function GameCanvas({
     const stationGroup = station.group;
     scene.add(stationGroup);
 
-    // Next Signal Mast (Indian Railways 3-aspect colour-light signal)
+    // Next Signal Mast (Indian Railways 4-aspect MACLS colour-light signal + Junction Route Feather)
     const signalGroup = new THREE.Group();
-    const sigPole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 5.6, 8), mastMat);
-    sigPole.position.set(2.2, 2.8, 0);
+    const sigPole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 6.0, 8), mastMat);
+    sigPole.position.set(2.2, 3.0, 0);
     const sigBase = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.5), new THREE.MeshStandardMaterial({ color: 0x334155 }));
     sigBase.position.set(2.2, 0.2, 0);
     const sigHead = new THREE.Mesh(
-      new THREE.BoxGeometry(0.65, 1.85, 0.45),
+      new THREE.BoxGeometry(0.68, 2.35, 0.45),
       new THREE.MeshStandardMaterial({ color: 0x0b0f17, roughness: 0.7 }),
     );
-    sigHead.position.set(2.2, 5.1, 0);
+    sigHead.position.set(2.2, 5.25, 0);
     const sigBackplate = new THREE.Mesh(
-      new THREE.BoxGeometry(0.95, 2.1, 0.08),
+      new THREE.BoxGeometry(0.98, 2.6, 0.08),
       new THREE.MeshStandardMaterial({ color: 0x111827 }),
     );
-    sigBackplate.position.set(2.2, 5.1, -0.2);
+    sigBackplate.position.set(2.2, 5.25, -0.2);
+    const sigLampYellowTop = new THREE.Mesh(
+      new THREE.SphereGeometry(0.17, 12, 12),
+      new THREE.MeshBasicMaterial({ color: 0x0f172a }),
+    );
+    sigLampYellowTop.position.set(2.2, 6.05, 0.24);
     const sigLampGreen = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 12, 12),
+      new THREE.SphereGeometry(0.17, 12, 12),
       new THREE.MeshBasicMaterial({ color: 0x22c55e }),
     );
-    sigLampGreen.position.set(2.2, 5.65, 0.24);
+    sigLampGreen.position.set(2.2, 5.52, 0.24);
     const sigLampYellow = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 12, 12),
-      new THREE.MeshBasicMaterial({ color: 0x334155 }),
+      new THREE.SphereGeometry(0.17, 12, 12),
+      new THREE.MeshBasicMaterial({ color: 0x0f172a }),
     );
-    sigLampYellow.position.set(2.2, 5.1, 0.24);
+    sigLampYellow.position.set(2.2, 4.98, 0.24);
     const sigLampRed = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 12, 12),
-      new THREE.MeshBasicMaterial({ color: 0x334155 }),
+      new THREE.SphereGeometry(0.17, 12, 12),
+      new THREE.MeshBasicMaterial({ color: 0x0f172a }),
     );
-    sigLampRed.position.set(2.2, 4.55, 0.24);
-    signalGroup.add(sigPole, sigBase, sigHead, sigBackplate, sigLampGreen, sigLampYellow, sigLampRed);
+    sigLampRed.position.set(2.2, 4.44, 0.24);
+    const sigRouteFeather = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.72, 0.08),
+      new THREE.MeshBasicMaterial({ color: 0xf8fafc }),
+    );
+    sigRouteFeather.position.set(2.58, 6.62, 0.22);
+    sigRouteFeather.rotation.z = -0.65;
+    sigRouteFeather.visible = false;
+    signalGroup.add(sigPole, sigBase, sigHead, sigBackplate, sigLampYellowTop, sigLampGreen, sigLampYellow, sigLampRed, sigRouteFeather);
     scene.add(signalGroup);
 
     // AI Train visual meshes (real WAP-4 / WDP-4D / WAP-7 + coaches)
@@ -605,6 +644,16 @@ export function GameCanvas({
       oncomingUpgradeSlots.push({ locoWrap, coachWraps, variant: k });
       oncoming.push({ group: g, z: -2000, speed: 24 + Math.random() * 14, length: 22.8 + 23.4 * n, delay: 4 + k * 14 + Math.random() * 6, active: false });
     }
+    clearSharedOncomingRef.current = () => {
+      for (const o of oncoming) {
+        if (o.active && o.z < 120 && o.z > -1250) {
+          o.active = false;
+          o.z = -2000;
+          o.delay = 14 + Math.random() * 12;
+          o.group.visible = false;
+        }
+      }
+    };
 
     // Upgrade player, station, AI & oncoming consists to photorealistic Blender GLBs once loaded
     void loadBlenderIRModels().then((ir) => {
@@ -928,17 +977,84 @@ export function GameCanvas({
           engine.setServiceBrake(engine.state.serviceBrake + frameDt * 0.6);
         }
 
-        // Report oncoming shared-track obstacle when routed across DN line (PF 3) inside yard/junction
+        // Compute true active station (prevStop while clearing departure turnout, else nextStop) BEFORE signal check
+        const preD = engine.state.distanceMeters;
+        const preNext = timetable.stops[engine.state.nextStopIndex];
+        const prePrev = timetable.stops[Math.max(0, engine.state.nextStopIndex - 1)];
+        const preActiveSt =
+          prePrev && Math.abs(prePrev.distanceFromOriginKm * 1000 - preD) < 580
+            ? prePrev
+            : preNext;
+        const preLocalNoseZ = preActiveSt ? preActiveSt.distanceFromOriginKm * 1000 - preD : 9999;
+        if (preActiveSt) {
+          curTargetPf = effectivePlatform(preActiveSt.stationCode, stations?.[preActiveSt.stationCode]?.platformCount ?? 2) as PlatformSelection;
+        }
+        engine.setPlayerTrackContext(curTrackId, curTargetPf);
+        const routeScaleEst = Math.max(1, engine.state.routeScale);
+        engine.setExternalTraffic(
+          oncoming
+            .filter((o) => o.active)
+            .map((o, idx) => {
+              const headM = Math.max(0, engine.state.distanceMeters + -o.z * routeScaleEst);
+              const lenM = o.length * routeScaleEst;
+              return {
+                id: `ONC_${idx}`,
+                name: `Down Express DN-${idx + 1}`,
+                trackId: 'DN' as const,
+                direction: -1 as const,
+                headMeters: headM,
+                tailMeters: headM + lenM,
+                speedMps: o.speed,
+                lengthMeters: lenM,
+                timestampSec: engine.state.simTimeSec,
+              };
+            }),
+        );
         let minSharedDist: number | null = null;
-        if (curTrackId === 'DN') {
-          for (const o of oncoming) {
-            if (o.active && o.z < 5 && o.z > -1250) {
-              const gapM = Math.max(0, -o.z - 12);
-              if (minSharedDist === null || gapM < minSharedDist) minSharedDist = gapM;
+        let maxSharedClosing = 0;
+        let sharedZone: 'FRONT' | 'REAR' = 'FRONT';
+        const halfLen = 11.4;
+        const consistCars: Array<{ x: number; z: number; isRear: boolean }> = [
+          { x: curTrainX, z: 0, isRear: false },
+          ...playerCoachSlots.map((slot, idx) => ({
+            x: slot.wrapper.position.x,
+            z: slot.wrapper.position.z,
+            isRear: idx >= Math.floor(playerCoachSlots.length / 2),
+          })),
+        ];
+        // Also check upcoming/active DN crossover route conflict when assigned PF 3/4/5 inside yard (-330 < localNoseZ < 550)
+        const routeUsesDnCrossover = curTargetPf >= 3 && preLocalNoseZ > -330 && preLocalNoseZ < 580;
+        const anyCarOnDn = curTrackId === 'DN' || consistCars.some((c) => Math.abs(c.x - 6.5) < 2.65);
+        for (const o of oncoming) {
+          if (!o.active) continue;
+          const oMinZ = o.z - o.length;
+          const oMaxZ = o.z;
+          // 1. Direct physical overlap / distance to any car already on DN (x ≈ 6.5)
+          for (const car of consistCars) {
+            if (Math.abs(car.x - 6.5) >= 2.65) continue;
+            const cMinZ = car.z - halfLen;
+            const cMaxZ = car.z + halfLen;
+            const distZ =
+              oMaxZ < cMinZ ? cMinZ - oMaxZ : oMinZ > cMaxZ ? oMinZ - cMaxZ : 0;
+            if (distZ < 1200 && (minSharedDist === null || distZ < minSharedDist)) {
+              minSharedDist = distZ;
+              maxSharedClosing = o.speed + Math.abs(engine.state.velocityMps);
+              sharedZone = car.isRear ? 'REAR' : 'FRONT';
+            }
+          }
+          // 2. Route-locking pre-warning: if exiting/entering PF 3/4/5 crosses DN, review moving or yard-occupying oncoming DN trains out to 1.6 km!
+          if (routeUsesDnCrossover && oMaxZ > -1600 && oMinZ < 260 && (oMaxZ > -420 || o.speed > 2.0)) {
+            const preGap = Math.max(22, oMaxZ < 0 ? -oMaxZ : 22);
+            if (minSharedDist === null || preGap < minSharedDist) {
+              minSharedDist = preGap;
+              maxSharedClosing = o.speed + Math.abs(engine.state.velocityMps);
+              sharedZone = 'FRONT';
             }
           }
         }
         engine.state.sharedTrackObstacleDistM = minSharedDist;
+        engine.state.sharedTrackClosingMps = maxSharedClosing;
+        engine.state.sharedTrackImpactZone = sharedZone;
 
         accumulator += frameDt * engine.state.timeScale;
         let subSteps = 0;
@@ -955,8 +1071,14 @@ export function GameCanvas({
         if (engine.state.accident && !wasAccident) {
           const sev01 = engine.state.collisionSeverity === 'SEVERE' ? 1 : engine.state.collisionSeverity === 'MODERATE' ? 0.65 : 0.35;
           audio.playCollisionImpact(sev01);
+          // Halt any colliding oncoming train cleanly at impact point so it never ghosts through coaches
+          for (const o of oncoming) {
+            if (o.active && o.z >= -40 && o.z - o.length <= 260) o.speed = 0;
+          }
+          setHud({ ...engine.state });
         }
         wasAccident = engine.state.accident;
+        void anyCarOnDn;
       }
 
       const d = engine.state.distanceMeters;
@@ -966,7 +1088,7 @@ export function GameCanvas({
       const nextStop = timetable.stops[engine.state.nextStopIndex];
       const prevStop = timetable.stops[Math.max(0, engine.state.nextStopIndex - 1)];
       const activeStation =
-        prevStop && Math.abs(prevStop.distanceFromOriginKm * 1000 - d) < 420
+        prevStop && Math.abs(prevStop.distanceFromOriginKm * 1000 - d) < 580
           ? prevStop
           : nextStop;
 
@@ -1001,11 +1123,12 @@ export function GameCanvas({
       hlTarget.position.set(locoOff.x - Math.sin(curTrainYaw) * 90, 0.8, -Math.cos(curTrainYaw) * 90);
       playerCoachSlots.forEach((slot, idx) => {
         const slackZ = engine.state.coachCouplerOffsets[idx] ?? 0;
+        const joltYaw = engine.state.collisionCoachJoltYaw[idx] ?? 0;
         const cz = localNoseZ + slot.z + slackZ;
         const cOff = stationRelZ !== null ? trackSplineAt(cz, activePf) : { x: 0, yaw: 0, bankRad: 0, onLoop: false, trackId: 'UP' as const };
         const heave = Math.sin(vd * 0.9 + idx * 0.85) * vibAmp;
-        slot.wrapper.position.set(cOff.x, heave, slot.z + slackZ);
-        slot.wrapper.rotation.set(0, cOff.yaw, cOff.bankRad * 0.65);
+        slot.wrapper.position.set(cOff.x + joltYaw * 1.4, heave, slot.z + slackZ);
+        slot.wrapper.rotation.set(0, cOff.yaw + joltYaw, cOff.bankRad * 0.65 + joltYaw * 0.45);
       });
       for (const wm of playerWheelMeshes) {
         wm.rotation.y = engine.state.wheelAngleRad;
@@ -1124,12 +1247,17 @@ export function GameCanvas({
         sl.position.z = z;
       }
 
-      // Signal mast relative position & 3-aspect lenses
-      signalGroup.position.z = -engine.state.nextSignalDistanceMeters;
-      const asp = engine.state.nextSignalAspect;
-      (sigLampGreen.material as THREE.MeshBasicMaterial).color.setHex(asp === 'PROCEED' ? 0x22c55e : 0x0f172a);
-      (sigLampYellow.material as THREE.MeshBasicMaterial).color.setHex(asp === 'CAUTION' ? 0xfacc15 : 0x0f172a);
-      (sigLampRed.material as THREE.MeshBasicMaterial).color.setHex(asp === 'STOP' ? 0xef4444 : 0x0f172a);
+      // Signal mast relative position, track alignment & 4-aspect MACLS lenses (supports flashing & route feather)
+      const revFace = engine.state.reverser === -1;
+      signalGroup.position.set(curTrainX, 0, revFace ? engine.state.nextSignalDistanceMeters : -engine.state.nextSignalDistanceMeters);
+      signalGroup.rotation.y = revFace ? Math.PI : 0;
+      const lamps = engine.state.signalInspection.activeSignal.lamps;
+      const flashPulse = !lamps.flashing || Math.floor(now / 360) % 2 === 0;
+      (sigLampYellowTop.material as THREE.MeshBasicMaterial).color.setHex(lamps.yellowTop ? 0xfacc15 : 0x0f172a);
+      (sigLampGreen.material as THREE.MeshBasicMaterial).color.setHex(lamps.green ? 0x22c55e : 0x0f172a);
+      (sigLampYellow.material as THREE.MeshBasicMaterial).color.setHex(lamps.yellow && flashPulse ? 0xfacc15 : 0x0f172a);
+      (sigLampRed.material as THREE.MeshBasicMaterial).color.setHex(lamps.red ? 0xef4444 : 0x0f172a);
+      sigRouteFeather.visible = lamps.routeFeather;
 
       // Headlights & inside-cab interior toggle
       if (cameraModeRef.current === 'WALK' && engine.state.velocityMps > 0.4) {
@@ -1180,22 +1308,77 @@ export function GameCanvas({
       const doorsShown = !engine.state.doorsOpen;
       for (const dm of doorMeshes) dm.visible = doorsShown;
 
-      // oncoming traffic on the down line (x = 6.5): spawn ahead, hold outside yard if player uses PF 3 (x = 6.5)
+      // oncoming traffic on the down line (x = 6.5): review DN yard occupancy, headway vs other DN trains, brake cleanly & never overlap!
       {
-        const wdt = frameDt * engine.state.timeScale;
-        const playerOnDnYard = stationGroup.visible && Math.abs(curTrainX - 6.5) < 3.2;
+        const wdt = pausedRef.current ? 0 : frameDt * engine.state.timeScale;
+        const tailOnDn = playerCoachSlots.some((slot) => Math.abs(slot.wrapper.position.x - 6.5) < 2.65);
+        const playerOnDnYard = curTrackId === 'DN' || tailOnDn || (stationGroup.visible && curTargetPf >= 3 && Math.abs(stationGroup.position.z) < 580);
+        const dnScale = Math.max(1, engine.state.routeScale);
         if (stationGroup.visible && engine.state.velocityMps < 0.5 && !oncoming[0].active && !playerOnDnYard) {
           oncoming[0].delay = Math.min(oncoming[0].delay, 5);
         }
+        // Gather all visible DN AI trains on x = 6.5 so oncoming never overtakes or clips through them
+        const dnAiObstacles = engine.state.aiTrains
+          .filter((ai) => ai.direction === -1)
+          .map((ai) => {
+            const headZ = (d - ai.distanceMeters) / dnScale;
+            return { tailZ: headZ - 72, headZ, speed: ai.speedMps / dnScale };
+          })
+          .filter((x) => Math.abs(x.headZ) < 1800);
+
+        const spawnOccupied = () =>
+          oncoming.some((other) => other.active && other.z > -1650 && other.z - other.length < -750) ||
+          dnAiObstacles.some((a) => a.headZ > -1650 && a.tailZ < -750);
+
         for (const o of oncoming) {
           if (!o.active) {
             o.delay -= wdt;
-            if (o.delay <= 0 && !playerOnDnYard) { o.active = true; o.z = -1300; o.speed = 24 + Math.random() * 14; }
-          } else {
-            if (!playerOnDnYard || o.z > 280) {
-              o.z += (o.speed + engine.state.velocityMps) * wdt;
+            if (o.delay <= 0 && !playerOnDnYard && !spawnOccupied()) {
+              o.active = true;
+              o.z = -1300;
+              o.speed = 24 + Math.random() * 14;
             }
-            if (o.z - o.length > 320) { o.active = false; o.delay = 8 + Math.random() * 25; }
+          } else {
+            // Find closest DN train ahead (+Z direction) to maintain strict safe headway (>= 45m)
+            let closestTailAhead: number | null = null;
+            let leadSpeed = 26;
+            for (const other of oncoming) {
+              if (other === o || !other.active) continue;
+              const otherTail = other.z - other.length;
+              if (other.z > o.z - 5 && (closestTailAhead === null || otherTail - o.z < closestTailAhead - o.z)) {
+                closestTailAhead = otherTail;
+                leadSpeed = other.speed;
+              }
+            }
+            for (const aiObs of dnAiObstacles) {
+              if (aiObs.headZ > o.z - 5 && (closestTailAhead === null || aiObs.tailZ - o.z < closestTailAhead - o.z)) {
+                closestTailAhead = aiObs.tailZ;
+                leadSpeed = aiObs.speed;
+              }
+            }
+
+            const gapAhead = closestTailAhead !== null ? closestTailAhead - o.z : 9999;
+
+            if (engine.state.accident && o.speed === 0) {
+              // stay halted at impact point during accident
+            } else if (playerOnDnYard && o.z <= -450) {
+              // Smoothly brake oncoming train to a standstill outside DN Home (-450m)
+              o.speed = Math.max(0, o.speed - 3.2 * wdt);
+              if (o.speed > 0.05) {
+                o.z = Math.min(-450, o.z + (o.speed + engine.state.velocityMps * (engine.state.reverser === -1 ? -1 : 1)) * wdt);
+              }
+            } else if (gapAhead < 420) {
+              // Maintain safe block separation behind lead DN train — brake to stop smoothly >= 45m behind its tail
+              const desiredSpeed = gapAhead <= 65 ? 0 : Math.min(leadSpeed + 2, (gapAhead - 45) * 0.08);
+              if (o.speed > desiredSpeed) o.speed = Math.max(desiredSpeed, o.speed - 4.5 * wdt);
+              else if (o.speed < desiredSpeed) o.speed = Math.min(desiredSpeed, o.speed + 1.5 * wdt);
+              const nextZ = o.z + (o.speed + engine.state.velocityMps * (engine.state.reverser === -1 ? -1 : 1)) * wdt;
+              o.z = closestTailAhead !== null ? Math.min(closestTailAhead - 45, nextZ) : nextZ;
+            } else {
+              if (o.speed < 26) o.speed = Math.min(26, o.speed + 2.0 * wdt);
+              o.z += (o.speed + engine.state.velocityMps * (engine.state.reverser === -1 ? -1 : 1)) * wdt;
+            }
+            if (o.z - o.length > 320 && !engine.state.accident) { o.active = false; o.delay = 8 + Math.random() * 25; }
           }
           o.group.visible = o.active;
           o.group.position.set(6.5, 0, o.z);
@@ -1558,7 +1741,12 @@ export function GameCanvas({
     },
     toggleEBrake: () => { eng()?.toggleEmergencyBrake(); announceRef.current(); if (engineRef.current) setHud({ ...engineRef.current.state }); },
     stopTrain: () => { eng()?.toggleAutoStop(); announceRef.current(); if (engineRef.current) setHud({ ...engineRef.current.state }); },
-    clearAccident: () => { eng()?.clearAccident(); announceRef.current(); if (engineRef.current) setHud({ ...engineRef.current.state }); },
+    clearAccident: () => {
+      clearSharedOncomingRef.current();
+      eng()?.clearAccident();
+      announceRef.current();
+      if (engineRef.current) setHud({ ...engineRef.current.state });
+    },
     setDriveMode: (m) => driveModeRef.current(m),
     adjustCruise: (d) => { eng()?.adjustCruise(d); if (engineRef.current) setHud({ ...engineRef.current.state }); },
     setTimeScale: (v) => setTimeScaleRef.current(v),
@@ -1566,6 +1754,13 @@ export function GameCanvas({
     toggleWalk: () => toggleWalkRef.current(),
     switchTrack: () => switchTrackRef.current(),
     selectPlatform: (pf: number) => switchTrackRef.current(pf),
+    setSignallingRegime: (regime: SignallingRegime) => {
+      const e = eng();
+      if (!e) return;
+      e.setSignallingRegime(regime);
+      setHud({ ...e.state });
+      pushToast(`Signalling: ${regime.replace(/_/g, ' ')}`, 'info', 'info', 'sig-regime');
+    },
     setWeather: (w: WeatherKind) => {
       if (weatherSysRef.current) weatherSysRef.current.weather = w;
       setWeatherKind(w);
@@ -1665,7 +1860,7 @@ function ToastItem({ toast, onDone }: { toast: Toast; onDone: (id: number) => vo
   return (
     <div className={`toast toast-${toast.kind}`} role="status" key={toast.id}>
       <span className="toast-icon">
-        <Icon name={toast.icon} size={26} />
+        <Icon name={toast.icon} size={18} />
       </span>
       <span className="toast-text">{toast.text}</span>
     </div>

@@ -326,7 +326,9 @@
 .pause-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(2, 6, 23, 0.75);
+  background: rgba(6, 12, 24, 0.34);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -334,12 +336,45 @@
 }
 
 .pause-modal {
-  background: #0f172a;
-  border: 1px solid #475569;
-  border-radius: 0.75rem;
-  padding: 1.5rem;
-  max-width: 440px;
+  background: rgba(10, 20, 35, 0.52);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 16px;
+  padding: 1.35rem 1.5rem;
+  max-width: 420px;
   width: 90%;
+  box-shadow: 0 10px 32px rgba(2, 6, 23, 0.42);
+  color: #f8fafc;
+}
+
+.pause-modal h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.pause-modal p {
+  margin: 0 0 1rem;
+  font-size: 0.85rem;
+  color: rgba(226, 232, 240, 0.88);
+}
+
+.pause-modal .btn {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #f8fafc;
+  backdrop-filter: blur(8px);
+}
+
+.pause-modal .btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.pause-modal .btn-primary {
+  background: rgba(56, 189, 248, 0.28);
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #f0f9ff;
 }
 
 /* ---- Toasts ---- */
@@ -361,36 +396,38 @@
 .toast {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.7rem 1.1rem 0.7rem 0.8rem;
-  border-radius: 0.8rem;
-  background: rgba(15, 23, 42, 0.94);
-  border: 1px solid #475569;
-  border-left-width: 6px;
+  gap: 0.6rem;
+  padding: 0.52rem 0.9rem 0.52rem 0.65rem;
+  border-radius: 12px;
+  background: rgba(10, 20, 35, 0.48);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-left-width: 4px;
   color: #f8fafc;
-  font-size: 1.05rem;
+  font-size: 0.88rem;
   font-weight: 600;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 6px 20px rgba(2, 6, 23, 0.35);
   animation: toast-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
 
 .toast-icon {
   display: grid;
   place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 1.95rem;
+  height: 1.95rem;
   border-radius: 50%;
-  background: rgba(148, 163, 184, 0.18);
+  background: rgba(148, 163, 184, 0.16);
   flex: none;
 }
 
-.toast-info { border-color: #38bdf8; }
+.toast-info { border-left-color: #38bdf8; }
 .toast-info .toast-icon { color: #38bdf8; background: rgba(56, 189, 248, 0.16); }
-.toast-success { border-color: #22c55e; }
+.toast-success { border-left-color: #22c55e; }
 .toast-success .toast-icon { color: #4ade80; background: rgba(34, 197, 94, 0.16); }
-.toast-warn { border-color: #f59e0b; }
+.toast-warn { border-left-color: #f59e0b; }
 .toast-warn .toast-icon { color: #fbbf24; background: rgba(245, 158, 11, 0.18); }
-.toast-danger { border-color: #ef4444; background: rgba(69, 10, 10, 0.95); animation: toast-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2), toast-shake 0.4s 0.28s; }
+.toast-danger { border-left-color: #ef4444; background: rgba(69, 10, 10, 0.55); animation: toast-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2), toast-shake 0.4s 0.28s; }
 .toast-danger .toast-icon { color: #f87171; background: rgba(239, 68, 68, 0.2); }
 
 @keyframes toast-in {

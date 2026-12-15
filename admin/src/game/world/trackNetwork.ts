@@ -97,6 +97,8 @@ export function evalHermite(
 export class TrackNetworkManager {
   public readonly junctions = new Map<string, TrackJunction>();
   private readonly activeSwitches = new Map<string, PlatformSelection>();
+  private readonly pointMismatches = new Map<string, boolean>();
+  private readonly routeLocks = new Map<string, { pf: PlatformSelection; direction: 1 | -1; trainId: string }>();
 
   public ensureStationJunction(stationCode: string, platformCount = 5): TrackJunction {
     const existing = this.junctions.get(stationCode);
@@ -219,6 +221,94 @@ export class TrackNetworkManager {
 
   public isSwitchLocked(trainLocalZ: number): boolean {
     return trainLocalZ < 540 && trainLocalZ > -330;
+  }
+
+  public setPointMismatch(stationCode: string, mismatched: boolean): void {
+    if (mismatched) this.pointMismatches.set(stationCode, true);
+    else this.pointMismatches.delete(stationCode);
+  }
+
+  public lockRoute(stationCode: string, pf: PlatformSelection, trainId: string, direction: 1 | -1 = 1): boolean {
+    const existing = this.routeLocks.get(stationCode);
+    if (existing && existing.trainId !== trainId && (existing.pf === pf || existing.pf === 2 || pf === 2)) {
+      return false;
+    }
+    this.routeLocks.set(stationCode, { pf, direction, trainId });
+    const j = this.ensureStationJunction(stationCode, Math.max(2, pf));
+    for (const sw of j.switches) sw.locked = true;
+    return true;
+  }
+
+  public releaseRoute(stationCode: string, trainId?: string): void {
+    const existing = this.routeLocks.get(stationCode);
+    if (!existing) return;
+    if (trainId && existing.trainId !== trainId) return;
+    this.routeLocks.delete(stationCode);
+    const j = this.junctions.get(stationCode);
+    if (j) {
+      for (const sw of j.switches) sw.locked = false;
+    }
+  }
+
+  public clearAllLocks(): void {
+    this.routeLocks.clear();
+    this.pointMismatches.clear();
+    for (const j of this.junctions.values()) {
+      for (const sw of j.switches) sw.locked = false;
+    }
+  }
+
+  public verifyJunctionRoute(
+    stationCode: string,
+    pf: PlatformSelection,
+  ): {
+    valid: boolean;
+    pointPosition: 'NORMAL' | 'REVERSE' | 'MISMATCH';
+    routeLocked: boolean;
+    lockedBy: string | null;
+    reason?: string;
+  } {
+    if (this.pointMismatches.get(stationCode)) {
+      return {
+        valid: false,
+        pointPosition: 'MISMATCH',
+        routeLocked: false,
+        lockedBy: null,
+        reason: `Point detection failed / position mismatch at ${stationCode} for PF ${pf}`,
+      };
+    }
+    const conn = this.validateConnectivity(stationCode, pf);
+    if (!conn.valid) {
+      return {
+        valid: false,
+        pointPosition: 'MISMATCH',
+        routeLocked: false,
+        lockedBy: null,
+        reason: conn.reason,
+      };
+    }
+    const j = this.ensureStationJunction(stationCode, Math.max(2, pf));
+    const expectedMain = pf === 2;
+    const lock = this.routeLocks.get(stationCode);
+    const swEntry = j.switches.find((s) => s.id === (pf === 1 ? 'SW_PF1_ENTRY' : pf >= 3 ? 'SW_XO_ENTRY' : 'SW_PF1_ENTRY'));
+    const configuredPf = this.activeSwitches.get(stationCode);
+    if (configuredPf !== undefined && configuredPf !== pf) {
+      if (swEntry && swEntry.position !== (expectedMain ? 'NORMAL' : 'REVERSE')) {
+        return {
+          valid: false,
+          pointPosition: 'MISMATCH',
+          routeLocked: Boolean(lock),
+          lockedBy: lock?.trainId ?? null,
+          reason: `Points set for PF ${configuredPf}, not aligned for PF ${pf}`,
+        };
+      }
+    }
+    return {
+      valid: true,
+      pointPosition: expectedMain ? 'NORMAL' : 'REVERSE',
+      routeLocked: Boolean(lock),
+      lockedBy: lock?.trainId ?? null,
+    };
   }
 
   /** Validates that every segment endpoint in the route graph connects continuously (0 broken gaps). */

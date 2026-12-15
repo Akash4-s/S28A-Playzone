@@ -2,6 +2,7 @@
 node_modules/
 admin/dist/
 backend/dist/
+.netlify/
 *.tsbuildinfo
 
 # Large raw DCC source files (compiled GLBs live in admin/public/models/)
