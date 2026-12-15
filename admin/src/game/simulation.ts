@@ -187,7 +187,7 @@ export class TrainSimulatorEngine {
   private spadCooldown = 0;
   private readonly passengerSim: PassengerSimulationEngine;
   private passengerSnapAccum = 0;
-  private stopDwellTotalSec = 10;
+  private stopDwellTotalSec = 12;
 
   constructor(
     public readonly timetable: TimetableResponse,
@@ -372,7 +372,7 @@ export class TrainSimulatorEngine {
       collisionShake: 0,
       nextStopIndex: 1, // Stop 0 is NDLS origin; target first intermediate stop SNP
       stopPhase: 'READY', // At NDLS origin ready for 06:40 departure
-      dwellSecondsRemaining: 0,
+      dwellSecondsRemaining: this.passengerSim.isExchangeInProgress() ? 12 : 0,
       doorsOpen: true,
       overspeedViolations: 0,
       signalViolations: 0,
@@ -388,7 +388,9 @@ export class TrainSimulatorEngine {
       autoHoldReason: null,
       trainAheadGapMeters: null,
       passengers: this.passengerSim.getSnapshot(),
-      statusMessage: `Origin ${timetable.stops[0]?.stationCode ?? ''}: Close doors (E), set throttle (W) to depart!`,
+      statusMessage: this.passengerSim.isExchangeInProgress()
+        ? `Origin ${timetable.stops[0]?.stationCode ?? ''}: Live passenger boarding (12s)...`
+        : `Origin ${timetable.stops[0]?.stationCode ?? ''}: Close doors (E), set throttle (W) to depart!`,
     };
   }
 
@@ -1108,6 +1110,15 @@ export class TrainSimulatorEngine {
     const prevExchangePhase = s.passengers.exchangePhase;
     if (s.velocityMps <= 0.18 && (s.stopPhase === 'IN_ZONE' || s.stopPhase === 'DOORS_OPEN' || (s.nextStopIndex === 1 && s.distanceMeters < 60))) {
       this.passengerSim.stepExchange(dt, s.doorsOpen, true, this.stopDwellTotalSec);
+      if (s.nextStopIndex === 1 && s.distanceMeters < 60 && s.stopPhase === 'READY' && s.doorsOpen && s.dwellSecondsRemaining > 0) {
+        s.dwellSecondsRemaining = Math.max(0, s.dwellSecondsRemaining - dt);
+        if (s.dwellSecondsRemaining <= 0) {
+          this.passengerSim.flushCurrentStation();
+          s.doorsOpen = false;
+          s.statusMessage = `Boarding complete at ${this.timetable.stops[0]?.stationCode ?? ''}! Doors closed — set throttle (W) to depart!`;
+          s.passengers = this.passengerSim.getSnapshot();
+        }
+      }
     }
     if (s.velocityMps > 0.45 && this.passengerSim.isExchangeInProgress()) {
       this.passengerSim.handleEarlyDeparture();
@@ -1156,7 +1167,7 @@ export class TrainSimulatorEngine {
           if (s.stopPhase === 'EN_ROUTE' || s.stopPhase === 'APPROACHING') {
             s.stopPhase = 'IN_ZONE';
             s.doorsOpen = true;
-            this.stopDwellTotalSec = Math.max(10, nextStop.haltMinutes * 5);
+            this.stopDwellTotalSec = Math.min(15, Math.max(11, 10 + Math.round(nextStop.haltMinutes * 0.8)));
             s.dwellSecondsRemaining = this.stopDwellTotalSec;
             this.passengerSim.beginStationExchange(s.nextStopIndex);
             const scheduledSec = parseHhMmToSec(nextStop.arrival, nextStop.dayOffset);

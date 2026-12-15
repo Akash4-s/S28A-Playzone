@@ -1016,10 +1016,13 @@ export function SimulatorHud(p: SimulatorHudProps) {
 
       {!hide && (
         <>
-          {hud.doorsOpen && (hud.passengers.exchangePhase === 'ALIGHTING' || hud.passengers.exchangePhase === 'BOARDING') && (
+          {hud.doorsOpen && (hud.passengers.exchangePhase === 'ALIGHTING' || hud.passengers.exchangePhase === 'BOARDING' || hud.dwellSecondsRemaining > 0) && (
             <div className="rf-pax-live" role="status" aria-label="Station Passenger Exchange">
               <div className="rf-pax-live-head">
-                <span><Icon name="users" size={15} /> {hud.passengers.stationName || hud.passengers.stationCode} · {hud.passengers.exchangePhase}</span>
+                <span>
+                  <Icon name="users" size={15} /> {hud.passengers.stationName || hud.passengers.stationCode} · {hud.passengers.exchangePhase}
+                  {hud.dwellSecondsRemaining > 0 && ` · ${Math.ceil(hud.dwellSecondsRemaining)}s`}
+                </span>
                 <strong>{hud.passengers.onboardCount} / {hud.passengers.totalCapacity} ({hud.passengers.occupancyPct}%)</strong>
               </div>
               <div className="rf-pax-live-bars">

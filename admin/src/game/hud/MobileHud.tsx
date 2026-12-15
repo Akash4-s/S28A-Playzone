@@ -302,6 +302,25 @@ export function MobileHud({
         </div>
       )}
 
+      {/* Live Station Boarding & Alighting Banner (10-15s visible transfer progress) */}
+      {hud.doorsOpen && (hud.passengers.exchangePhase === 'ALIGHTING' || hud.passengers.exchangePhase === 'BOARDING' || hud.dwellSecondsRemaining > 0) && (
+        <div className="mh-pax-live" role="status" aria-label="Station Passenger Boarding Progress">
+          <div className="mh-pax-top">
+            <span>
+              <Icon name="users" size={13} /> {hud.passengers.stationCode} · {hud.passengers.exchangePhase}
+              {hud.dwellSecondsRemaining > 0 && ` · ${Math.ceil(hud.dwellSecondsRemaining)}s`}
+            </span>
+            <strong>{hud.passengers.onboardCount}/{hud.passengers.totalCapacity}</strong>
+          </div>
+          <div className="mh-pax-bars">
+            <span>Alight {hud.passengers.alightedHere}/{hud.passengers.plannedAlighting}</span>
+            <div><i className="alight" style={{ width: `${hud.passengers.alightingProgressPct}%` }} /></div>
+            <span>Board {hud.passengers.boardedHere}/{hud.passengers.plannedBoarding}</span>
+            <div><i style={{ width: `${hud.passengers.boardingProgressPct}%` }} /></div>
+          </div>
+        </div>
+      )}
+
       {/* 3. MIDDLE STAGE: CLEAN 3D VIEW (INFO MENU & DRAWER ONLY ON CLICK) + RIGHT ZOOM RAIL */}
       <div className="mh-mid-stage">
         <div className="mh-left-area">

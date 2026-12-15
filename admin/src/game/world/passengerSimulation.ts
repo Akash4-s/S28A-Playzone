@@ -202,6 +202,7 @@ export class PassengerSimulationEngine {
   private alightedHere = 0;
   private plannedBoarding = 0;
   private boardedHere = 0;
+  private initialBoardingQueue = 0;
   private alightAccum = 0;
   private boardAccum = 0;
   private exchangeFinalized = false;
@@ -471,8 +472,9 @@ export class PassengerSimulationEngine {
     this.alightedHere = 0;
     this.plannedBoarding = waitingHere.length;
     this.boardedHere = 0;
+    this.initialBoardingQueue = waitingHere.length;
 
-    // Origin preloads ~70% of origin passengers so train isn't empty on spawn while still animating active platform boarding
+    // Origin preloads ~72% of origin passengers so train isn't empty on spawn while still animating ~12s live platform boarding
     if (isOriginPreload && stopIndex === 0 && waitingHere.length > 0) {
       const preloadTarget = Math.floor(waitingHere.length * 0.72);
       for (let i = 0; i < preloadTarget; i++) {
@@ -488,6 +490,7 @@ export class PassengerSimulationEngine {
           if (row) row.leftBehind++;
         }
       }
+      this.initialBoardingQueue = Math.max(0, waitingHere.length - preloadTarget);
     }
 
     if (this.alightedHere < this.plannedAlighting) {
@@ -513,10 +516,15 @@ export class PassengerSimulationEngine {
       return;
     }
 
+    const hasAlight = this.plannedAlighting > 0;
+    const hasBoard = this.initialBoardingQueue > 0;
+
     if (this.exchangePhase === 'ALIGHTING') {
       const remaining = this.plannedAlighting - this.alightedHere;
-      const targetSec = Math.max(2.5, dwellHintSec * 0.4);
-      const rate = Math.max(6, this.plannedAlighting / targetSec);
+      const targetSec = hasBoard
+        ? Math.max(4.5, Math.min(6.2, dwellHintSec * 0.42))
+        : Math.max(10.2, Math.min(13.5, dwellHintSec * 0.92));
+      const rate = Math.max(0.4, this.plannedAlighting / targetSec);
       this.alightAccum += dt * rate;
       const stepCount = Math.min(remaining, Math.floor(this.alightAccum));
       if (stepCount > 0) {
@@ -548,8 +556,10 @@ export class PassengerSimulationEngine {
         this.finalizeStopHistory();
         return;
       }
-      const targetSec = Math.max(2.5, dwellHintSec * 0.5);
-      const rate = Math.max(6, this.plannedBoarding / targetSec);
+      const targetSec = hasAlight
+        ? Math.max(5.5, Math.min(8.0, dwellHintSec * 0.5))
+        : Math.max(10.2, Math.min(13.5, dwellHintSec * 0.92));
+      const rate = Math.max(0.4, this.initialBoardingQueue / targetSec);
       this.boardAccum += dt * rate;
       const stepCount = Math.min(waitingNow.length, Math.floor(this.boardAccum));
       if (stepCount > 0) {
