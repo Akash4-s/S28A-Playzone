@@ -1,0 +1,3 @@
+# Architecture — Truck Simulator
+
+TODO

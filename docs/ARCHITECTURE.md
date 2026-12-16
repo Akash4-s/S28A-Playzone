@@ -41,3 +41,17 @@ This repository establishes the Phase 0–2 technical foundation for **Indian Ra
   2. Install Addressables and Input System packages via Unity Package Manager.
   3. Run EditMode tests via **Window → General → Test Runner** (`Assets/Tests/EditMode/`).
   4. Configure **Build Profiles → Web** for desktop browser testing (Section 16.2).
+
+## Folder-wise game layout (S28A PlayZone)
+
+Every game lives in its own folder, in every layer:
+
+| Layer | Platform (shared) | Train Simulator | Flight Simulator |
+|---|---|---|---|
+| Frontend code | `admin/src/platform/` (hub, pricing, profile), `admin/src/shared/` (router, icons, game types) | `admin/src/games/train/` | **independent app:** `games/flight-simulator/frontend/` |
+| Game manifest | `admin/src/platform/registry.ts` composes manifests | `admin/src/games/train/manifest.ts` | `admin/src/games/flight/manifest.ts` (launch link only) |
+| Public assets | `admin/public/images/` | `admin/public/games/train/{models,data}` | `games/flight-simulator/frontend/public/` |
+| Backend | `backend/src/{storage,common}` | `backend/src/games/train/*` | `games/flight-simulator/backend/` (own service, :3051) |
+| Data/build scripts | — | `data/train/{india,seed}` | `games/flight-simulator/tools/` |
+
+To add a game: create `games/<id>/` (+ `manifest.ts`, backend module, data folder) and list its manifest in `platform/registry.ts`.

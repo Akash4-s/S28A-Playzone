@@ -80,17 +80,17 @@ export class DataStoreService implements OnModuleInit, OnModuleDestroy {
 
   private resolveSeedDir(): string {
     const candidates = [
-      path.resolve(process.cwd(), '../data/seed'),
-      path.resolve(process.cwd(), 'data/seed'),
-      path.resolve(__dirname, '../../../data/seed'),
-      path.resolve(__dirname, '../../../../data/seed'),
+      path.resolve(process.cwd(), '../data/train/seed'),
+      path.resolve(process.cwd(), 'data/train/seed'),
+      path.resolve(__dirname, '../../../data/train/seed'),
+      path.resolve(__dirname, '../../../../data/train/seed'),
     ];
     for (const candidate of candidates) {
       if (fs.existsSync(path.join(candidate, 'trains.json'))) {
         return candidate;
       }
     }
-    throw new Error(`Could not locate data/seed directory. Checked: ${candidates.join(', ')}`);
+    throw new Error(`Could not locate data/train/seed directory. Checked: ${candidates.join(', ')}`);
   }
 
   private readSeedFile<T>(seedDir: string, filename: string): T {

@@ -1,0 +1,21 @@
+{
+ "id": "b737",
+ "simAircraftId": "B738",
+ "manufacturer": "Boeing",
+ "name": "737 family (generic, logo-free)",
+ "model": "model/b737.glb",
+ "orientation": "orientation.json",
+ "playable": true,
+ "source": {
+  "name": "amvlab/aircraft-models",
+  "url": "https://github.com/amvlab/aircraft-models",
+  "file": "models/B737_nologo.glb",
+  "author": "amvlab",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "attribution": "3D aircraft model by amvlab (https://github.com/amvlab/aircraft-models), CC BY 4.0. Scaled and re-oriented at load time (no mesh edits).",
+  "importedOn": "2026-12-16"
+ },
+ "quality": "generic approximation \u2014 not an exact manufacturer replica; gear is baked into the mesh (not animated); single texture so airline liveries do not apply",
+ "specConfidence": "dimensions measured from mesh then scaled to catalogue length"
+}

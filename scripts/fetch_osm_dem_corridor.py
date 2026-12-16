@@ -23,7 +23,7 @@ import urllib.parse
 import urllib.request
 
 ROOT = "/Users/geekybones/Desktop/Personal Project/Train Simpulator"
-DATA_INDIA = os.path.join(ROOT, "data/india")
+DATA_INDIA = os.path.join(ROOT, "data/train/india")
 OUT_PATH = os.path.join(ROOT, "admin/src/game/world/geoCorridorData.json")
 
 EARTH_R = 6371000.0

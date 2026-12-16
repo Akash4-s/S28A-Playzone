@@ -31,3 +31,7 @@ unity-client/.vs/
 .env
 .env.local
 .env.*.local
+
+# runtime data written by the backend (flight progress etc.)
+.data/
+backend/.data/

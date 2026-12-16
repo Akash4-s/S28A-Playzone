@@ -1,0 +1,191 @@
+{
+ "source": "AWS Terrain Tiles (Terrarium) \u2014 SRTM-derived over India; https://registry.opendata.aws/terrain-tiles/",
+ "grid": 301,
+ "halfSizeM": 45000.0,
+ "cellM": 300.0,
+ "zoom": 9,
+ "airports": {
+  "AMD": {
+   "minM": 9,
+   "maxM": 145,
+   "centreM": 57,
+   "airportElevationM": 58,
+   "file": "AMD.bin"
+  },
+  "ATQ": {
+   "minM": 125,
+   "maxM": 291,
+   "centreM": 228,
+   "airportElevationM": 230,
+   "file": "ATQ.bin"
+  },
+  "BBI": {
+   "minM": -33,
+   "maxM": 557,
+   "centreM": 45,
+   "airportElevationM": 42,
+   "file": "BBI.bin"
+  },
+  "BLR": {
+   "minM": 456,
+   "maxM": 1577,
+   "centreM": 904,
+   "airportElevationM": 914,
+   "file": "BLR.bin"
+  },
+  "BOM": {
+   "minM": -292,
+   "maxM": 792,
+   "centreM": 6,
+   "airportElevationM": 12,
+   "file": "BOM.bin"
+  },
+  "CCJ": {
+   "minM": -63,
+   "maxM": 2241,
+   "centreM": 96,
+   "airportElevationM": 104,
+   "file": "CCJ.bin"
+  },
+  "CCU": {
+   "minM": -101,
+   "maxM": 68,
+   "centreM": 5,
+   "airportElevationM": 5,
+   "file": "CCU.bin"
+  },
+  "COK": {
+   "minM": -248,
+   "maxM": 1584,
+   "centreM": 8,
+   "airportElevationM": 9,
+   "file": "COK.bin"
+  },
+  "DED": {
+   "minM": 239,
+   "maxM": 2975,
+   "centreM": 543,
+   "airportElevationM": 558,
+   "file": "DED.bin"
+  },
+  "DEL": {
+   "minM": 114,
+   "maxM": 355,
+   "centreM": 229,
+   "airportElevationM": 237,
+   "file": "DEL.bin"
+  },
+  "GAU": {
+   "minM": -86,
+   "maxM": 1423,
+   "centreM": 52,
+   "airportElevationM": 49,
+   "file": "GAU.bin"
+  },
+  "GOI": {
+   "minM": -271,
+   "maxM": 898,
+   "centreM": 50,
+   "airportElevationM": 46,
+   "file": "GOI.bin"
+  },
+  "GOX": {
+   "minM": -208,
+   "maxM": 1043,
+   "centreM": 164,
+   "airportElevationM": 168,
+   "file": "GOX.bin"
+  },
+  "HYD": {
+   "minM": 347,
+   "maxM": 708,
+   "centreM": 612,
+   "airportElevationM": 617,
+   "file": "HYD.bin"
+  },
+  "IXC": {
+   "minM": 246,
+   "maxM": 2487,
+   "centreM": 312,
+   "airportElevationM": 308,
+   "file": "IXC.bin"
+  },
+  "IXL": {
+   "minM": 3036,
+   "maxM": 6474,
+   "centreM": 3257,
+   "airportElevationM": 3256,
+   "file": "IXL.bin"
+  },
+  "IXZ": {
+   "minM": -2080,
+   "maxM": 1312,
+   "centreM": 10,
+   "airportElevationM": 4,
+   "file": "IXZ.bin"
+  },
+  "JAI": {
+   "minM": 263,
+   "maxM": 773,
+   "centreM": 379,
+   "airportElevationM": 385,
+   "file": "JAI.bin"
+  },
+  "JSA": {
+   "minM": 135,
+   "maxM": 342,
+   "centreM": 235,
+   "airportElevationM": 229,
+   "file": "JSA.bin"
+  },
+  "KUU": {
+   "minM": 564,
+   "maxM": 6246,
+   "centreM": 1083,
+   "airportElevationM": 1089,
+   "file": "KUU.bin"
+  },
+  "LKO": {
+   "minM": 101,
+   "maxM": 139,
+   "centreM": 124,
+   "airportElevationM": 125,
+   "file": "LKO.bin"
+  },
+  "MAA": {
+   "minM": -236,
+   "maxM": 299,
+   "centreM": 12,
+   "airportElevationM": 16,
+   "file": "MAA.bin"
+  },
+  "PNQ": {
+   "minM": 51,
+   "maxM": 1311,
+   "centreM": 589,
+   "airportElevationM": 592,
+   "file": "PNQ.bin"
+  },
+  "SXR": {
+   "minM": 1405,
+   "maxM": 4697,
+   "centreM": 1657,
+   "airportElevationM": 1655,
+   "file": "SXR.bin"
+  },
+  "TRV": {
+   "minM": -935,
+   "maxM": 1742,
+   "centreM": 7,
+   "airportElevationM": 5,
+   "file": "TRV.bin"
+  },
+  "VNS": {
+   "minM": -37,
+   "maxM": 192,
+   "centreM": 83,
+   "airportElevationM": 81,
+   "file": "VNS.bin"
+  }
+ }
+}

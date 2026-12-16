@@ -1,20 +1,20 @@
 import { Module } from '@nestjs/common';
-import { AdminController } from './admin/admin.controller';
-import { AdminService } from './admin/admin.service';
-import { AssetsController } from './assets/assets.controller';
-import { AssetsService } from './assets/assets.service';
-import { CareerController } from './career/career.controller';
-import { CareerService } from './career/career.service';
-import { IndiaController } from './india/india.controller';
-import { IndiaService } from './india/india.service';
-import { RoutesController } from './routes/routes.controller';
-import { RoutesService } from './routes/routes.service';
-import { SessionsController } from './sessions/sessions.controller';
-import { SessionsService } from './sessions/sessions.service';
+import { AdminController } from './games/train/admin/admin.controller';
+import { AdminService } from './games/train/admin/admin.service';
+import { AssetsController } from './games/train/assets/assets.controller';
+import { AssetsService } from './games/train/assets/assets.service';
+import { CareerController } from './games/train/career/career.controller';
+import { CareerService } from './games/train/career/career.service';
+import { IndiaController } from './games/train/india/india.controller';
+import { IndiaService } from './games/train/india/india.service';
+import { RoutesController } from './games/train/routes/routes.controller';
+import { RoutesService } from './games/train/routes/routes.service';
+import { SessionsController } from './games/train/sessions/sessions.controller';
+import { SessionsService } from './games/train/sessions/sessions.service';
 import { CacheService } from './storage/cache.service';
 import { DataStoreService } from './storage/data-store.service';
-import { TrainsController } from './trains/trains.controller';
-import { TrainsService } from './trains/trains.service';
+import { TrainsController } from './games/train/trains/trains.controller';
+import { TrainsService } from './games/train/trains/trains.service';
 
 @Module({
   controllers: [

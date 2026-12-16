@@ -1,16 +1,23 @@
 import { useCallback, useEffect, useId, useState } from 'react';
-import { adminApi } from './api';
-import { GameApp } from './game/GameApp';
-import { IntroSplash } from './game/IntroSplash';
-import { NotFoundScreen } from './game/RecoveryScreens';
-import { navigate, parseRoute, usePath } from './game/router';
+import { adminApi } from './games/train/api';
+import { GameApp } from './games/train/GameApp';
+import { IntroSplash } from './games/train/IntroSplash';
+import { NotFoundScreen } from './games/train/RecoveryScreens';
+import { navigate, parseRoute, usePath } from './shared/router';
+import { DevPreview } from './platform/DevPreview';
+import { GameHub } from './platform/GameHub';
+import { HelpPage } from './platform/pages/Help';
+import { LeaderboardPage } from './platform/pages/Leaderboard';
+import { PricingPage } from './platform/pages/Pricing';
+import { ProfilePage } from './platform/pages/Profile';
+import { GAMES, isLocalhost } from './platform/registry';
 import type {
   DashboardResponse,
   ImportTimetableResponse,
   RouteGraphResponse,
   TimetableResponse,
   VerificationQueueResponse,
-} from './types';
+} from './games/train/types';
 
 type TabKey = 'dashboard' | 'timetable' | 'route' | 'import' | 'queue';
 
@@ -117,6 +124,24 @@ export function App() {
 
   if (route.kind === 'admin' && route.tab && !(TABS as string[]).includes(route.tab)) {
     return <NotFoundScreen path={path} onHome={() => navigate('/')} />;
+  }
+
+  const devGame = GAMES.find((g) => g.status !== 'AVAILABLE' && g.route === path);
+  if (devGame) {
+    return isLocalhost() ? <DevPreview game={devGame} /> : <NotFoundScreen path={path} onHome={() => navigate('/')} />;
+  }
+
+  if (route.kind === 'pz') {
+    return route.page === 'profile' ? <ProfilePage /> : route.page === 'pricing' ? <PricingPage /> : route.page === 'leaderboard' ? <LeaderboardPage /> : <HelpPage />;
+  }
+
+  if (route.kind === 'hub') {
+    return (
+      <>
+        <GameHub />
+        {!introDone && <IntroSplash onComplete={() => setIntroDone(true)} />}
+      </>
+    );
   }
 
   if (viewMode === 'GAME') {

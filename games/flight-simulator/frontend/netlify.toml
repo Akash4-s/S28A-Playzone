@@ -1,0 +1,10 @@
+# Deploy the Flight Simulator frontend on its own (base = games/flight-simulator when the repo is a monorepo)
+[build]
+  base = "games/flight-simulator/frontend"
+  command = "(cd ../shared-contracts && npm install && npm run build) && npm install && npm run build"
+  publish = "dist"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
